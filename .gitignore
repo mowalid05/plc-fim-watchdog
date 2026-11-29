@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+# Generated per-host - never commit a signed baseline or the alert log
+baseline/manifest.json
+logs/
+.demo_backup/
+*.key

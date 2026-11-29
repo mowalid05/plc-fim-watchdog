@@ -1,0 +1,30 @@
+[*] Startup integrity audit of C:\CY\physical\plc-fim-watchdog\engineering_workstation\PLC_Projects
+[+] All files match the secure baseline.
+[*] Watching C:\CY\physical\plc-fim-watchdog\engineering_workstation\PLC_Projects (Ctrl+C to stop)
+2026-11-29T13:28:39.421+00:00 [CRITICAL] HASH_MISMATCH    Boiler_Control/boiler_logic.st - SHA-256 differs from secure baseline - unauthorized modification
+                              baseline: 3b18ebeadd6f083f1ac0c93a67b4af43bfac5fecb6f0e06d8a03da1008f803d0
+                              current : 872e8720949bc9e9e381f2cb6c6222656dc96ab990bf617a30deb7a1aeb174a6
+2026-11-29T13:28:39.423+00:00 [CRITICAL] HASH_MISMATCH    Line1_Conveyor/safety_interlocks.st - SHA-256 differs from secure baseline - unauthorized modification
+                              baseline: ffebd571a765ca47b301cf58bc6a7f1ff3d27ecc3974a0e7f8303d82c443f00c
+                              current : c982c353c538e8e56d32da1bf662d29f7b1411ba5c9a8d60d70fb307d46a2414
+2026-11-29T13:28:39.426+00:00 [HIGH] HASH_MISMATCH    Boiler_Control/controller_config.json - SHA-256 differs from secure baseline - unauthorized modification
+                              baseline: 0a0a1cd6e2233ac5bf32d9f08fa983a8a9ea87b2220c24b8479d894af39c8226
+                              current : e0567d2d87642dce24ab38b6debf19c06ab325ef9f018e9519b98943b3c55982
+2026-11-29T13:28:39.427+00:00 [CRITICAL] FILE_DELETED     Line1_Conveyor/io_map.csv - Baselined PLC project file is missing
+                              baseline: 888af1da7f853d54a58d9836f070d1411a9b5a26139b0a9c3c6d0d2b5ff504b9
+                              current : -
+2026-11-29T13:28:39.429+00:00 [CRITICAL] FILE_ADDED       Line1_Conveyor/payload_backdoor.st - File not present in baseline (possible implant / unapproved logic)
+                              baseline: -
+                              current : 152475edabe014dac3924147ba1c0ddc0059a9bcec5dd4e016ed626a5c4019e9
+2026-11-29T13:28:41.642+00:00 [INFO] RESTORED         Boiler_Control/boiler_logic.st - File content restored to baseline hash
+                              baseline: 3b18ebeadd6f083f1ac0c93a67b4af43bfac5fecb6f0e06d8a03da1008f803d0
+                              current : 3b18ebeadd6f083f1ac0c93a67b4af43bfac5fecb6f0e06d8a03da1008f803d0
+2026-11-29T13:28:41.643+00:00 [INFO] RESTORED         Line1_Conveyor/safety_interlocks.st - File content restored to baseline hash
+                              baseline: ffebd571a765ca47b301cf58bc6a7f1ff3d27ecc3974a0e7f8303d82c443f00c
+                              current : ffebd571a765ca47b301cf58bc6a7f1ff3d27ecc3974a0e7f8303d82c443f00c
+2026-11-29T13:28:41.645+00:00 [INFO] RESTORED         Boiler_Control/controller_config.json - File content restored to baseline hash
+                              baseline: 0a0a1cd6e2233ac5bf32d9f08fa983a8a9ea87b2220c24b8479d894af39c8226
+                              current : 0a0a1cd6e2233ac5bf32d9f08fa983a8a9ea87b2220c24b8479d894af39c8226
+2026-11-29T13:28:41.646+00:00 [INFO] RESTORED         Line1_Conveyor/io_map.csv - File content restored to baseline hash
+                              baseline: 888af1da7f853d54a58d9836f070d1411a9b5a26139b0a9c3c6d0d2b5ff504b9
+                              current : 888af1da7f853d54a58d9836f070d1411a9b5a26139b0a9c3c6d0d2b5ff504b9

@@ -1,0 +1,8 @@
+tag,address,type,description
+StartPB,%IX0.0,BOOL,Start pushbutton (NO)
+StopPB,%IX0.1,BOOL,Stop pushbutton (NC)
+EStop,%IX0.2,BOOL,Emergency stop chain (NC)
+JamSensor,%IX0.3,BOOL,Photo-eye jam sensor
+MotorRun,%QX0.0,BOOL,Conveyor motor contactor
+AlarmLamp,%QX0.1,BOOL,Stack light red
+SpeedRef,%QW1,INT,VFD speed reference (RPM)

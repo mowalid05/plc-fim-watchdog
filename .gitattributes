@@ -1,0 +1,2 @@
+# Keep mock PLC files byte-identical across platforms so hashes are reproducible
+engineering_workstation/** -text

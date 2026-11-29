@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<HMITags project="Boiler_Control">
+  <Tag name="DrumPressure" address="%IW10" type="REAL" units="bar" alarmHigh="11.0" alarmHighHigh="12.5"/>
+  <Tag name="BurnerEnable" address="%QX2.0" type="BOOL"/>
+  <Tag name="ReliefAlarm" address="%QX2.1" type="BOOL"/>
+</HMITags>

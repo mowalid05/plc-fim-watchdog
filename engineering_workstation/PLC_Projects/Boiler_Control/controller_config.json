@@ -1,0 +1,8 @@
+{
+  "controller": "Boiler_PLC_01",
+  "model": "CPU 1516-3 PN/DP",
+  "firmware": "V3.0.2",
+  "ip_address": "192.168.10.20",
+  "scan_time_ms": 10,
+  "remote_write_access": false
+}
