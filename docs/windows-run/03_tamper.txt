@@ -1,0 +1,6 @@
+PS> python demo_tamper.py tamper
+[DEMO] comment added: Boiler_Control/boiler_logic.st
+[DEMO] comment added: Line1_Conveyor/safety_interlocks.st
+[DEMO] whitespace added: Boiler_Control/controller_config.json
+[DEMO] mock mapping file removed: Line1_Conveyor/io_map.csv
+[DEMO] mock file added: fim_demo.st

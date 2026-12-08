@@ -1,0 +1,66 @@
+{
+  "environment": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "3.13.5",
+    "machine": "x86_64",
+    "watchdog_available": false
+  },
+  "method": "Synthetic 1024-byte files; warm local filesystem; CPU time / wall time; tracemalloc measures Python allocations, not total RSS; no real PLC or SIEM.",
+  "scalability": [
+    {
+      "files": 100,
+      "baseline_s_median": 0.010037680999857912,
+      "baseline_cpu_s_median": 0.008797365999999807,
+      "verify_s_median": 0.005468762999953469,
+      "verify_cpu_s_median": 0.005469981999999929,
+      "verify_peak_python_alloc_mib": 0.1798686981201172
+    },
+    {
+      "files": 1000,
+      "baseline_s_median": 0.07758952499989391,
+      "baseline_cpu_s_median": 0.07598879600000008,
+      "verify_s_median": 0.055836898000052315,
+      "verify_cpu_s_median": 0.05569104400000002,
+      "verify_peak_python_alloc_mib": 1.2103681564331055
+    },
+    {
+      "files": 10000,
+      "baseline_s_median": 0.9176344710001558,
+      "baseline_cpu_s_median": 0.9127142709999996,
+      "verify_s_median": 0.6447558110000955,
+      "verify_cpu_s_median": 0.644460295,
+      "verify_peak_python_alloc_mib": 12.264058113098145
+    }
+  ],
+  "monitor": [
+    {
+      "backend": "reconcile",
+      "reconcile_interval_s": 0.2,
+      "debounce_s": 0.5,
+      "trials": 10,
+      "detected": 10,
+      "detection_rate": 1.0,
+      "latency_ms": [
+        27.438380999910805,
+        169.39112499994735,
+        141.1873789998026,
+        110.90606699985983,
+        76.68938799997704,
+        200.41128399998343,
+        168.66368299997703,
+        137.90845299990906,
+        108.56348500010427,
+        80.21190099998421
+      ],
+      "latency_median_ms": 124.40725999988445,
+      "latency_max_ms": 200.41128399998343,
+      "benign_operations": 5,
+      "benign_operations_with_alert": 0,
+      "observed_false_alert_rate": 0.0,
+      "idle_cpu_percent_one_core": 1.1016136811222157,
+      "idle_peak_python_alloc_mib": 0.07363605499267578,
+      "exit_code": 0
+    }
+  ],
+  "native_status": "not executed: dependency unavailable"
+}

@@ -1,0 +1,532 @@
+<!-- ===================================================================== -->
+<!-- CHAPTER 1                                                              -->
+<!-- ===================================================================== -->
+<h1 class="chapter" data-n="1">Introduction</h1>
+
+<h2>1.1 Background</h2>
+<p>Industrial Control Systems (ICS) and the wider Operational Technology (OT) estate monitor and control physical processes such as power generation, water treatment, oil and gas, and discrete manufacturing. At the centre of most of these systems is the <b>Programmable Logic Controller (PLC)</b>: a ruggedised computer that repeatedly reads field inputs, executes a control program and drives actuators such as motors, valves and burners [1]. PLC programs are written in the IEC 61131-3 languages: Structured Text (ST), Ladder Diagram (LD), Function Block Diagram (FBD), Instruction List (IL) and Sequential Function Charts (SFC) [2].</p>
+<p>PLC programs are not developed on the controller itself. They are created, stored and versioned on an <b>engineering workstation (EWS)</b>, a Windows PC running vendor software such as Rockwell Studio 5000 (<code>.ACD</code>/<code>.L5X</code>), Siemens TIA Portal (<code>.ap17</code>…), or CODESYS (<code>.project</code>). From the EWS, an engineer downloads the compiled logic to the controller. The project files on that workstation are therefore the <i>source of truth</i> for how the physical process will behave: whoever can change them can change the plant.</p>
+<p>Because engineering workstations are ordinary Windows computers that are often connected to both the control network and the corporate network, they are a high-value target. NIST SP 800-82 Rev. 3 identifies engineering workstations and the integrity of control logic as key concerns in OT security [1], and IEC 62443-3-3 lists <i>software and information integrity</i> (SR 3.4) as a foundational system requirement [20].</p>
+
+<h2>1.2 Problem Statement</h2>
+<p>An attacker or an unauthorised insider who gains access to an engineering workstation can modify PLC source files <i>at rest</i>: raising a safety trip set-point, bypassing an interlock, injecting a rogue logic block, or deleting configuration. The change then reaches the controller on the next routine download, often performed by a legitimate engineer who is unaware that the project was altered. Typical workstations provide no mechanism that answers the basic question:</p>
+<p class="callout"><b>"Has any PLC project file on this workstation changed since it was last approved, and if so, what, when, and how severe is it?"</b></p>
+<p>Existing generic file integrity tools are not aware of PLC file types and their relative criticality. Commercial OT change-management suites are expensive and vendor-specific. Neither class of tool is commonly found in academic or small-plant environments. In addition, a naïve integrity checker is itself vulnerable: if the attacker can edit the reference hashes or the alert log, the monitor can be blinded.</p>
+
+<h2>1.3 Motivation</h2>
+<p>Real incidents demonstrate that manipulating control logic is a proven attack technique rather than a theoretical one:</p>
+<ul>
+<li><b>Stuxnet (2010)</b> infected Siemens Step 7 project files and engineering software in order to inject malicious code into S7-315/417 PLCs that controlled uranium-enrichment centrifuges, while hiding the change from operators [3], [4].</li>
+<li><b>TRITON/TRISIS (2017)</b> targeted Schneider Electric Triconex safety instrumented systems through an engineering workstation, attempting to reprogram the safety controller [5], [6].</li>
+<li><b>Ukraine power grid attacks (2015)</b> showed that attackers who reach the control environment can operate and damage OT assets at scale [7].</li>
+</ul>
+<p>MITRE ATT&amp;CK for ICS formally catalogues the relevant techniques, including <b>T0873 Project File Infection</b>, <b>T0889 Modify Program</b>, <b>T0843 Program Download</b>, and defence-evasion techniques such as <b>T0872 Indicator Removal on Host</b> [8]. Academic work on "ladder logic bombs" further shows that malicious logic can be small, subtle and hard to spot by inspection [10]. These observations motivate a lightweight, transparent, defensive control that continuously verifies the integrity of PLC project files on the workstation and produces trustworthy evidence for a Security Operations Centre (SOC).</p>
+
+<h2>1.4 Project Aim and Objectives</h2>
+<p><b>Aim.</b> To design, implement and evaluate a file integrity monitoring (FIM) watchdog that detects unauthorised modifications to PLC source and project files stored on an engineering workstation, raises severity-ranked alerts, and protects its own reference data and evidence against tampering.</p>
+<p><b>Objectives.</b></p>
+<ol>
+<li><b>O1</b>: Build a realistic mock engineering directory containing PLC project files (Structured Text, Rockwell L5X, I/O maps, HMI tags and controller configuration).</li>
+<li><b>O2</b>: Compute SHA-256 fingerprints of every project file and store them in a secure baseline manifest.</li>
+<li><b>O3</b>: Protect the manifest with HMAC-SHA256 so that the baseline cannot be silently altered, and fail closed when trust cannot be established.</li>
+<li><b>O4</b>: Detect modifications, additions and deletions both <i>offline</i> (one-shot audit) and in <i>real time</i> using the Python <code>watchdog</code> library.</li>
+<li><b>O5</b>: Classify deviations by severity, raising <b>CRITICAL</b> alerts for PLC logic, and emit structured, tamper-evident JSON alerts suitable for a SIEM.</li>
+<li><b>O6</b>: Support an approved change-management workflow (re-baselining with ticket and approver, version history and comparison).</li>
+<li><b>O7</b>: Verify the system by modifying files offline and confirming critical alerts, and evaluate it through automated tests and performance benchmarks.</li>
+</ol>
+
+<h2>1.5 Scope and Limitations</h2>
+<p>The project targets file-level integrity on a single engineering workstation and is evaluated in a laboratory using mock PLC files only. It does <b>not</b> communicate with real PLCs, read controller checksums, block downloads, or authenticate users. Vendor binary project formats are hashed but not parsed. The trust model assumes the monitoring software and its HMAC key are protected by the operating system; an attacker with full administrator control of the workstation is outside the threat model (Section 3.5).</p>
+
+<h2>1.6 Report Organisation</h2>
+<p>Chapter 2 reviews related work and standards. Chapter 3 specifies functional and non-functional requirements, use cases and the threat model. Chapter 4 presents the system analysis and design, including architecture, data model and detection logic. Chapter 5 describes the implementation and technologies. Chapter 6 reports testing, measured results and discussion. Chapter 7 concludes and outlines future work. The appendices contain a user guide and supporting artefacts.</p>
+
+<!-- ===================================================================== -->
+<!-- CHAPTER 2                                                              -->
+<!-- ===================================================================== -->
+<h1 class="chapter" data-n="2">Literature Review</h1>
+
+<h2>2.1 Threats to PLC Logic and Engineering Workstations</h2>
+<p>McLaughlin et al. survey the ICS security landscape and highlight that control logic is protected mainly by network isolation and by trusting the engineering tool chain, an assumption that fails once an attacker gains a foothold [9]. Stuxnet remains the canonical example: it replaced a library in the Step 7 engineering software, infected project files so that opening them propagated the malware, and modified PLC code blocks while masking the changes [3], [4]. TRITON attacked a safety instrumented system from an engineering workstation [5], [6], and INCONTROLLER/PIPEDREAM (2022) is a modular toolkit that targets several vendors' controllers and engineering protocols [27]. Govil et al. demonstrate "ladder logic bombs": small malicious logic insertions that remain dormant until a trigger condition occurs and are difficult to detect by visual review [10].</p>
+<p>MITRE ATT&amp;CK for ICS maps these behaviours to techniques including <i>Project File Infection</i> (T0873), <i>Modify Program</i> (T0889), <i>Program Download</i> (T0843), <i>Data Destruction</i> (T0809), <i>Service Stop</i> (T0881) and <i>Indicator Removal on Host</i> (T0872) [8]. The common thread is that an unauthorised change to engineering artefacts precedes the physical impact. That window is where workstation-side integrity monitoring can act.</p>
+
+<h2>2.2 Cryptographic Foundations: Hashing and Message Authentication</h2>
+<p>A cryptographic hash function maps arbitrary data to a fixed-length digest. SHA-256, specified in FIPS 180-4 [11], produces a 256-bit digest and is designed to be pre-image and collision resistant. Changing a single byte produces an unrelated digest, and it is computationally infeasible to craft a different file with the same digest. NIST SP 800-107 Rev. 1 discusses the security strengths of approved hash functions in applications such as integrity checking [26]. SHA-256 is therefore appropriate for fingerprinting files, whereas MD5 and SHA-1 are no longer recommended because practical collisions exist.</p>
+<p>A hash alone does not protect the reference list of hashes: an attacker who modifies a file can simply recompute its digest and update the list. A <b>Message Authentication Code</b> solves this. HMAC [12], [13] combines a secret key <i>K</i> with a hash function (here HMAC-SHA256), so only parties who know <i>K</i> can produce a valid tag. Signing the whole baseline manifest with HMAC means any edit to it is detectable unless the key is also compromised.</p>
+
+<h2>2.3 Host-Based File Integrity Monitoring Tools</h2>
+<p><b>Tripwire</b> (Kim and Spafford, 1994) introduced the classic FIM model: create a database of file signatures on a known-good system, then periodically compare the file system against it and report differences [14]. Later versions sign the policy and database with cryptographic keys. <b>AIDE</b> follows the same model as an open-source replacement and relies on scheduled scans and protecting the database, for example on read-only media [15]. <b>OSSEC/Wazuh</b> "syscheck" adds centrally managed FIM with periodic scans, optional real-time monitoring and "who-data" attribution through OS auditing [16].</p>
+<p>These tools are general-purpose. They do not know that a <code>.st</code> or <code>.L5X</code> file encodes safety-critical control logic while a <code>.txt</code> file does not, so severity has to be configured manually. Scheduled scans leave a detection gap between runs, and the integrity of the tool's own output is typically left to the log pipeline.</p>
+
+<h2>2.4 OT Change Management and Monitoring Products</h2>
+<p>Vendors provide change-management solutions such as Rockwell FactoryTalk AssetCentre and version-control features in Siemens TIA Portal. These offer project versioning, audit trails and comparison between workstation projects and controller contents [21]. They are powerful but commercial, licensed per asset and vendor-specific. Passive OT network monitoring platforms detect program downloads and other engineering commands on the network, but they do not see changes to project files <i>at rest</i> on the workstation before a download occurs. This project addresses that complementary gap.</p>
+
+<h2>2.5 Tamper-Evident Logging</h2>
+<p>An integrity monitor is only as trustworthy as its evidence. Schneier and Kelsey proposed secure audit logs in which each entry is authenticated and chained to the previous one, so that an attacker who later compromises the machine cannot undetectably alter earlier entries [17]. Ma and Tsudik extended this line of work with forward-secure sequential aggregate authentication [18]. NIST SP 800-92 provides general guidance on protecting log integrity and forwarding logs to central storage [19]. The design in this project applies a simplified variant: a per-record HMAC with a per-session sequence number and a link to the previous record's tag.</p>
+
+<h2>2.6 Standards and Frameworks</h2>
+<ul>
+<li><b>NIST SP 800-82 Rev. 3</b> recommends integrity checking of OT software and configuration, strict change management, and monitoring of engineering workstations [1].</li>
+<li><b>IEC 62443-3-3</b> SR 3.4 (Software and information integrity) requires the capability to detect unauthorised changes to software and information, and to report them [20].</li>
+<li><b>MITRE ATT&amp;CK for ICS</b> gives a shared vocabulary for mapping detections to adversary techniques [8].</li>
+</ul>
+
+<h2>2.7 Comparison and Research Gap</h2>
+<!--TAB id="compare" cap="Comparison of related integrity-monitoring approaches with this project"-->
+<table>
+<tr><th>Capability</th><th>Tripwire / AIDE</th><th>Wazuh FIM</th><th>Vendor OT change mgmt.</th><th>This project</th></tr>
+<tr><td>Real-time detection</td><td>No (scheduled)</td><td>Optional</td><td>Varies</td><td><b>Yes</b> (native events + 30 s reconciliation)</td></tr>
+<tr><td>PLC file-type aware severity</td><td>No</td><td>Manual rules</td><td>Yes (own formats)</td><td><b>Yes</b> (IEC 61131-3, Rockwell, Siemens, CODESYS)</td></tr>
+<tr><td>Authenticated baseline</td><td>Tripwire: signed DB</td><td>Server-side DB</td><td>Product database</td><td><b>HMAC-SHA256</b>, fail-closed</td></tr>
+<tr><td>Tamper-evident alert log</td><td>No</td><td>Pipeline dependent</td><td>Audit trail</td><td><b>Per-record HMAC + sequence chain</b></td></tr>
+<tr><td>Approved change workflow</td><td>Manual DB update</td><td>No</td><td>Yes</td><td><b>Ticket/approver, history, diff</b></td></tr>
+<tr><td>Semantic change context</td><td>No</td><td>Diff of text files</td><td>Logic compare</td><td>ST token / JSON field context</td></tr>
+<tr><td>Cost / openness</td><td>Open source</td><td>Open source</td><td>Commercial</td><td><b>Open source, 1 dependency</b></td></tr>
+</table>
+<p><b>Research gap.</b> There is no lightweight, transparent and open tool that combines (i) OT-aware severity for PLC project files, (ii) real-time <i>and</i> offline detection, (iii) a cryptographically authenticated, fail-closed baseline with an approval workflow, and (iv) tamper-evident, SIEM-ready evidence, all in a form small enough to study, audit and deploy in a laboratory or small plant. This project addresses that gap.</p>
+
+<!-- ===================================================================== -->
+<!-- CHAPTER 3                                                              -->
+<!-- ===================================================================== -->
+<h1 class="chapter" data-n="3">Requirements Analysis</h1>
+
+<h2>3.1 Stakeholders</h2>
+<!--TAB id="stake" cap="Stakeholders and their interests"-->
+<table>
+<tr><th>Stakeholder</th><th>Role</th><th>Main interest</th></tr>
+<tr><td>OT / controls engineer</td><td>Creates and edits PLC projects</td><td>Baseline approved projects; minimal disruption to normal work</td></tr>
+<tr><td>Change approver</td><td>Authorises changes (MOC)</td><td>Only approved changes become the new baseline; traceability</td></tr>
+<tr><td>SOC analyst</td><td>Monitors security alerts</td><td>Accurate, severity-ranked, trustworthy alerts and monitor health</td></tr>
+<tr><td>Plant management / auditor</td><td>Compliance</td><td>Evidence aligned with IEC 62443 / NIST SP 800-82</td></tr>
+</table>
+
+<h2>3.2 Functional Requirements</h2>
+<!--TAB id="fr" cap="Functional requirements"-->
+<table class="small ids">
+<tr><th>ID</th><th>Requirement</th><th>Priority</th></tr>
+<tr><td>FR-01</td><td>Compute the SHA-256 digest of every file in the monitored PLC project directory (recursively), streaming in fixed-size chunks.</td><td>Must</td></tr>
+<tr><td>FR-02</td><td>Create a baseline manifest containing path, digest, size and modification time for every file, with a unique baseline ID.</td><td>Must</td></tr>
+<tr><td>FR-03</td><td>Sign the manifest with HMAC-SHA256 using a 32-byte key stored outside the monitored tree; refuse to compare against an unauthenticated manifest.</td><td>Must</td></tr>
+<tr><td>FR-04</td><td>Perform an offline audit (<code>verify</code>) reporting modified, added and deleted files, with exit codes 0/1/2.</td><td>Must</td></tr>
+<tr><td>FR-05</td><td>Monitor the directory in real time (<code>watch</code>) using native file-system events, re-hashing changed files.</td><td>Must</td></tr>
+<tr><td>FR-06</td><td>Detect changes made while the monitor was stopped (startup audit) and reconcile periodically.</td><td>Must</td></tr>
+<tr><td>FR-07</td><td>Classify alerts: PLC logic → CRITICAL; configuration/IO → HIGH; deletion → CRITICAL; new logic file → CRITICAL; restoration → INFO.</td><td>Must</td></tr>
+<tr><td>FR-08</td><td>Write every alert as a structured JSON line containing timestamps, host, baseline ID, hashes and context.</td><td>Must</td></tr>
+<tr><td>FR-09</td><td>Authenticate each log record and chain records by sequence; provide <code>verify-log</code>.</td><td>Should</td></tr>
+<tr><td>FR-10</td><td>Support approved re-baselining that requires a ticket and approver, archives the previous manifest and records the parent ID.</td><td>Should</td></tr>
+<tr><td>FR-11</td><td>Compare two signed baseline versions (<code>compare</code>).</td><td>Should</td></tr>
+<tr><td>FR-12</td><td>Ignore editor/OS temporary files and duplicate events.</td><td>Should</td></tr>
+<tr><td>FR-13</td><td>Emit periodic heartbeat events so a SIEM can detect a stopped monitor.</td><td>Should</td></tr>
+<tr><td>FR-14</td><td>Provide a reversible attack simulation on the mock project (<code>demo_tamper.py</code>).</td><td>Must</td></tr>
+<tr><td>FR-15</td><td>Accept externally collected SHA-256 evidence of exported artefacts and compare it with the baseline (<code>check-evidence</code>).</td><td>Could</td></tr>
+</table>
+
+<h2>3.3 Non-Functional Requirements</h2>
+<!--TAB id="nfr" cap="Non-functional requirements and acceptance targets"-->
+<table class="small ids">
+<tr><th>ID</th><th>Category</th><th>Requirement / target</th></tr>
+<tr><td>NFR-01</td><td>Security</td><td>Fail closed: missing/invalid key, malformed or tampered manifest, wrong root or scan error must raise a CRITICAL alert and never report "clean".</td></tr>
+<tr><td>NFR-02</td><td>Performance</td><td>Detect a real-time change within ≈2 s on Windows; audit 1,000 files in under 2 s on a standard laptop.</td></tr>
+<tr><td>NFR-03</td><td>Resource usage</td><td>Idle CPU below 5 % of one core; bounded memory (recent alerts capped, log rotation).</td></tr>
+<tr><td>NFR-04</td><td>Reliability</td><td>Zero false alerts for benign operations (touch, temp files); retry locked files; detect observer failure.</td></tr>
+<tr><td>NFR-05</td><td>Usability</td><td>Single CLI with clear colour output and documented commands; runs with one third-party dependency.</td></tr>
+<tr><td>NFR-06</td><td>Portability</td><td>Python 3.10+ on Windows (primary) and Linux.</td></tr>
+<tr><td>NFR-07</td><td>Interoperability</td><td>JSON-lines output ingestible by Splunk/Elastic/Wazuh with UTC timestamps.</td></tr>
+<tr><td>NFR-08</td><td>Maintainability</td><td>Modular code, automated regression tests, documented trust boundary.</td></tr>
+</table>
+
+<h2>3.4 Use Cases</h2>
+<p>{{fig:usecase}} shows the actors and use cases. Legitimate actors are the OT engineer, the change approver and the SOC analyst. The attacker is modelled as an actor whose use cases (red) must be detected by the system.</p>
+<!--FIG id="usecase" src="diag_usecase.svg" w="88" cap="Use-case diagram of the PLC FIM Watchdog"-->
+<!--TAB id="uc" cap="Main use-case descriptions"-->
+<table class="small">
+<tr><th>Use case</th><th>Actor</th><th>Main flow</th><th>Outcome</th></tr>
+<tr><td>UC-1 Create baseline</td><td>OT engineer</td><td>Run <code>baseline</code> on a known-good tree → key created (if absent) → files hashed → manifest signed and written atomically</td><td>Trusted signed manifest + INFO BASELINE_CREATED</td></tr>
+<tr><td>UC-2 Verify integrity</td><td>Engineer / SOC</td><td>Run <code>verify</code> → authenticate manifest → scan → compare → emit alerts</td><td>Exit 0 clean / 1 warnings / 2 critical</td></tr>
+<tr><td>UC-3 Monitor in real time</td><td>SOC</td><td>Run <code>watch</code> → subscribe observer → startup audit → process events, reconcile, heartbeat</td><td>Alerts within seconds; RESTORED events</td></tr>
+<tr><td>UC-4 Approve change</td><td>Approver</td><td>Stop watcher → <code>rebaseline --ticket --approver</code> → previous manifest archived → new ID with parent</td><td>New trusted baseline; auditable history</td></tr>
+<tr><td>UC-5 Verify evidence</td><td>SOC</td><td><code>verify-log</code> recomputes every record HMAC and checks sequence/chain</td><td>Issues list; exit 2 on tampering</td></tr>
+</table>
+
+<h2>3.5 Threat Model and Assumptions</h2>
+<p>The adversary is an external attacker or insider who can read and write files in the PLC project directory with normal user privileges, can edit the local manifest and log files, and can stop the monitoring process. The adversary does <b>not</b> know the HMAC key (it is protected by OS permissions or, in production, a TPM/HSM) and does not have full administrator control to replace the monitoring code. {{fig:threats}} maps each attack to the corresponding MITRE ATT&amp;CK for ICS technique and to the control implemented in this project.</p>
+<!--FIG id="threats" src="diag_threats.svg" w="100" cap="Threat-to-control mapping using MITRE ATT&amp;CK for ICS techniques"-->
+
+<h2>3.6 Hardware and Software Requirements</h2>
+<!--TAB id="env" cap="Hardware and software requirements"-->
+<table class="small">
+<tr><th>Item</th><th>Minimum</th><th>Used for evaluation</th></tr>
+<tr><td>Operating system</td><td>Windows 10/11 or Linux</td><td>Windows 11 Pro (build 26300), x64</td></tr>
+<tr><td>Python</td><td>3.10+</td><td>Python 3.14.0 (virtual environment)</td></tr>
+<tr><td>Libraries</td><td><code>watchdog</code> ≥ 4.0 (only third-party dependency)</td><td><code>watchdog</code> 7.1.1</td></tr>
+<tr><td>CPU / RAM</td><td>Any modern x64, 4 GB RAM</td><td>Standard laptop/desktop</td></tr>
+<tr><td>Optional</td><td>Splunk Universal Forwarder + Splunk Enterprise</td><td>Configuration templates supplied (not live-tested)</td></tr>
+</table>
+
+<!-- ===================================================================== -->
+<!-- CHAPTER 4                                                              -->
+<!-- ===================================================================== -->
+<h1 class="chapter" data-n="4">System Analysis and Design</h1>
+
+<h2>4.1 Design Principles</h2>
+<ul>
+<li><b>Raw hash is authoritative.</b> Any byte change to a baselined file is an alert. Semantic analysis only adds context and can never suppress an alert.</li>
+<li><b>Fail closed.</b> If the baseline or key cannot be trusted, the system refuses to compare and raises CRITICAL, rather than risk reporting a false "clean".</li>
+<li><b>Defence of the defender.</b> Security state (key, manifest, history, logs) must live outside the monitored root, and the baseline and log are cryptographically authenticated.</li>
+<li><b>Detect, don't block.</b> The tool never sends commands to a PLC and never blocks the engineer; it produces evidence and exit codes that other processes can act on.</li>
+<li><b>Minimal dependencies.</b> Standard library plus <code>watchdog</code>, which keeps the code auditable.</li>
+</ul>
+
+<h2>4.2 System Architecture</h2>
+<p>{{fig:arch}} presents the architecture. The monitored root on the engineering workstation contains the PLC projects. The FIM watchdog is composed of an <b>Event Monitor</b> (native file-system notifications via <code>watchdog</code>, which on Windows uses <code>ReadDirectoryChangesW</code> [23]), a <b>Reconciler</b> (startup audit, periodic full scan and heartbeat), a <b>Debounce Queue</b>, a <b>Hash Engine</b>, the <b>Comparator &amp; Severity Classifier</b>, a <b>Change Analyzer</b>, the <b>Baseline Manager</b> and the <b>Alert Sink</b>. Protected state lives outside the monitored root, and alerts flow to the signed log and, optionally, a Splunk SIEM.</p>
+<!--FIG id="arch" src="diag_architecture.svg" w="100" cap="System architecture of the PLC FIM Watchdog v2"-->
+
+<h2>4.3 Module Decomposition</h2>
+<!--TAB id="modules" cap="Source modules and responsibilities"-->
+<table class="small">
+<tr><th>Module</th><th>Lines</th><th>Responsibilities</th></tr>
+<tr><td><code>fim_watchdog.py</code></td><td>702</td><td>CLI; hashing; scanning; baseline create/load/sign; <code>evaluate_file</code>; <code>verify</code>; <code>watch</code> loop; <code>Alert</code>/<code>AlertSink</code>; <code>compare</code>; <code>check-evidence</code></td></tr>
+<tr><td><code>fim_support.py</code></td><td>202</td><td>Atomic writes; link/reparse-point detection; path, policy and manifest schema validation; ST lexical tokeniser; JSON field digests; log HMAC and <code>verify_logs</code></td></tr>
+<tr><td><code>demo_tamper.py</code></td><td>60</td><td>Reversible tamper/restore simulation on the mock project with backup</td></tr>
+<tr><td><code>tests/</code></td><td>357</td><td>36 automated unit/integration tests (7 original + 29 hardening)</td></tr>
+<tr><td><code>benchmarks/benchmark_fim.py</code></td><td>74</td><td>Scalability, latency, false-alert and CPU/memory measurements</td></tr>
+<tr><td><code>integrations/</code></td><td>config</td><td>Splunk add-on (props, dashboard), inputs example, SPL searches, Windows deployment guide</td></tr>
+</table>
+
+<h2>4.4 Data Design</h2>
+<h3>4.4.1 Baseline manifest (version 2)</h3>
+<p>The manifest is a JSON document. Every field except <code>hmac_sha256</code> is serialised canonically (sorted keys, no whitespace) and authenticated with HMAC-SHA256.</p>
+<!--TAB id="manifest" cap="Baseline manifest v2 fields"-->
+<table class="small">
+<tr><th>Field</th><th>Purpose</th></tr>
+<tr><td><code>version</code>, <code>algorithm</code></td><td>Schema version (2) and hash algorithm (<code>sha256</code>)</td></tr>
+<tr><td><code>baseline_id</code>, <code>parent_id</code></td><td>Random 128-bit ID of this baseline and of the previous approved one (version chain)</td></tr>
+<tr><td><code>created_utc</code>, <code>host</code></td><td>Creation time and workstation name</td></tr>
+<tr><td><code>root</code>, <code>root_path</code></td><td>Binds the baseline to the absolute monitored directory (prevents use against another tree)</td></tr>
+<tr><td><code>approval</code></td><td>Change ticket and approver recorded at re-baseline</td></tr>
+<tr><td><code>policy.file_overrides</code></td><td>Signed per-file severity escalations (may only raise severity)</td></tr>
+<tr><td><code>files{path}</code></td><td><code>sha256</code>, <code>size</code>, <code>mtime</code>, optional <code>analysis</code> (ST token hash or JSON field digests)</td></tr>
+<tr><td><code>hmac_sha256</code></td><td>HMAC-SHA256 tag over the canonical body</td></tr>
+</table>
+<pre class="code">{
+  "version": 2,
+  "baseline_id": "0f4399ca1368402c835e62ade6b973fa",
+  "parent_id": "9d2c6b94a9544c199a562686a90dda7f",
+  "root": "PLC_Projects",
+  "algorithm": "sha256",
+  "approval": { "ticket": "CHG-2026-015", "approver": "OT Lead" },
+  "files": {
+    "Boiler_Control/boiler_logic.st": {
+      "sha256": "3b18ebeadd6f083f1ac0c93a67b4af43bfac5fecb6f0e06d8a03da1008f803d0",
+      "size": 434,
+      "analysis": { "kind": "st_lexical", "token_hash": "1f23584e…" } }, …
+  },
+  "hmac_sha256": "9ed58bb067c5bce96a6d7cde65b481335d4e0cfb14f9fc77ab0563444cdb5b57"
+}</pre>
+<h3>4.4.2 Alert record and event taxonomy</h3>
+<p>Each alert is one JSON object per line. It contains <code>timestamp_utc</code>, <code>host</code>, <code>severity</code>, <code>event</code>, <code>path</code>, <code>message</code>, <code>expected_sha256</code>, <code>actual_sha256</code>, <code>details</code> (asset, change context), <code>session_id</code>, <code>sequence</code>, <code>baseline_id</code>, <code>monitored_root</code>, <code>mode</code>, <code>previous_hmac</code> and <code>record_hmac</code>. A real record is shown in {{fig:json}} (Chapter 5).</p>
+<!--TAB id="events" cap="Event taxonomy and default severities"-->
+<table class="small">
+<tr><th>Event</th><th>Severity</th><th>Meaning</th></tr>
+<tr><td>HASH_MISMATCH</td><td class="crit">CRITICAL / HIGH</td><td>Baselined file content changed (CRITICAL for logic files, HIGH otherwise)</td></tr>
+<tr><td>FILE_ADDED</td><td class="crit">CRITICAL / WARNING</td><td>File not in baseline (CRITICAL for logic extensions)</td></tr>
+<tr><td>FILE_DELETED</td><td class="crit">CRITICAL</td><td>Baselined file missing</td></tr>
+<tr><td>BASELINE_TAMPERED</td><td class="crit">CRITICAL</td><td>Manifest HMAC invalid; comparisons refused</td></tr>
+<tr><td>BASELINE_ERROR / SCAN_ERROR / WATCH_ERROR</td><td class="crit">CRITICAL</td><td>Trust or monitoring failure (fail closed)</td></tr>
+<tr><td>BASELINE_CHANGED</td><td class="crit">CRITICAL</td><td>Manifest replaced while <code>watch</code> was running</td></tr>
+<tr><td>EXTERNAL_DIGEST_MISMATCH / MATCH</td><td>CRITICAL / INFO</td><td>Supplied export digest differs from / matches baseline</td></tr>
+<tr><td>READ_ERROR</td><td>HIGH</td><td>File locked or unreadable; full scan scheduled</td></tr>
+<tr><td>RESTORED</td><td>INFO</td><td>File returned to baseline content (or unregistered file removed)</td></tr>
+<tr><td>HEARTBEAT, BASELINE_CREATED, BASELINE_APPROVED</td><td>INFO</td><td>Liveness and lifecycle events</td></tr>
+</table>
+
+<h2>4.5 Detection Logic and Severity Model</h2>
+<p>For every path, the comparator applies the decision logic in {{fig:decision}}. The path is first looked up in the baseline; existence and hash equality then decide between FILE_ADDED, FILE_DELETED, HASH_MISMATCH or no alert. Severity is derived from the file extension. A signed asset policy can raise, but never lower, the severity of specific files; for example, the example policy elevates <code>controller_config.json</code> and <code>io_map.csv</code> to CRITICAL.</p>
+<!--FIG id="decision" src="diag_decision.svg" w="96" cap="Detection decision logic implemented by evaluate_file()"-->
+<!--TAB id="severity" cap="File-type severity classification"-->
+<table class="small">
+<tr><th>Class</th><th>Extensions</th><th>On modification</th></tr>
+<tr><td>PLC logic</td><td><code>.st .scl .il .ld .fbd .sfc .l5x .l5k .acd .ap17 .ap18 .ap19 .zap17 .zap18 .project .pro .rss .rsp .mer .apa</code></td><td class="crit">CRITICAL</td></tr>
+<tr><td>Configuration / tags / IO</td><td><code>.xml .json .csv .ini .cfg .yaml .yml</code></td><td>HIGH</td></tr>
+<tr><td>Other</td><td>anything else (e.g. <code>.txt</code>)</td><td>HIGH (WARNING if newly added)</td></tr>
+<tr><td>Ignored</td><td><code>~$*</code>, <code>.~*</code>, <code>.#*</code>, <code>*.tmp *.swp *.bak *~ *.lock</code>, Thumbs.db, desktop.ini</td><td>never alerted</td></tr>
+</table>
+
+<h2>4.6 Real-Time Monitoring Process</h2>
+<p>{{fig:watch}} details the <code>watch</code> process. It closes a classic race condition: the observer subscribes <i>before</i> the startup audit, so a change made during the audit cannot be missed. The audit itself detects changes made while the monitor was offline. The main loop then serves three duties: debounced re-hashing of changed paths, periodic reconciliation (every 30 s, or immediately on directory create/move/delete), and heartbeats every 30 s. A per-path state map suppresses duplicate alerts and produces a single INFO RESTORED when a file returns to its baseline content.</p>
+<!--FIG id="watch" src="diag_watch_flow.svg" w="72" cap="Processing flow of the real-time watch mode"-->
+
+<h2>4.7 Baseline Lifecycle and Change Management</h2>
+<p>{{fig:lifecycle}} shows the lifecycle. A baseline may only be overwritten through <code>rebaseline</code> with non-empty ticket and approver fields and after successful authentication of the current baseline. The previous manifest is archived to <code>baseline/history/&lt;id&gt;.json</code> and the new manifest records <code>parent_id</code>, which forms a verifiable version chain. An exclusive lock file prevents concurrent baseline updates, and writes are atomic (temporary file, <code>fsync</code>, <code>os.replace</code>).</p>
+<!--FIG id="lifecycle" src="diag_lifecycle.svg" w="100" cap="Baseline lifecycle and alert-handling workflow"-->
+
+<h2>4.8 Security Design</h2>
+<ul>
+<li><b>Authenticated baseline.</b> HMAC-SHA256 with a 256-bit random key (<code>secrets.token_bytes(32)</code>), created with exclusive-create and mode 0600, and compared using the constant-time <code>hmac.compare_digest</code>.</li>
+<li><b>Schema and root validation.</b> Even an authenticated manifest is validated: relative paths only (no <code>..</code>, drive letters or backslashes), 64-hex digests, 32-hex IDs, and the root path bound to the monitored directory.</li>
+<li><b>Rollback protection.</b> An attacker could replay an <i>older</i> validly signed manifest. <code>--expected-baseline-id</code> pins the ID obtained from an independent record (e.g. the SOC inventory).</li>
+<li><b>Safe reading.</b> Symbolic links and Windows reparse points are rejected; each file's size/mtime/inode is compared before and after hashing to detect concurrent modification, and locked files are retried with back-off.</li>
+<li><b>Tamper-evident log</b> ({{fig:logchain}}). A domain-separated log key <i>K<sub>log</sub></i> = HMAC(K, "plc-fim/log-auth/v1") authenticates every record. Each record carries a per-session sequence number and the previous record's tag, so edits, deletions and reordering are detectable by <code>verify-log</code>.</li>
+</ul>
+<!--FIG id="logchain" src="diag_logchain.svg" w="100" cap="Tamper-evident alert log: per-record HMAC and sequence chain"-->
+
+<h2>4.9 Key Design Decisions</h2>
+<!--TAB id="decisions" cap="Design decisions and trade-offs"-->
+<table class="small">
+<tr><th>Decision</th><th>Alternative considered</th><th>Rationale</th></tr>
+<tr><td>SHA-256</td><td>MD5 / SHA-1 / CRC</td><td>Collision-resistant and NIST-approved [11]; fast enough (≈0.7 ms per 1 KiB file including I/O)</td></tr>
+<tr><td>HMAC (symmetric)</td><td>Digital signatures (Ed25519)</td><td>Standard library only and simple key handling; asymmetric signing listed as future work</td></tr>
+<tr><td>Native events + periodic reconciliation</td><td>Polling only</td><td>Low idle CPU with event-driven detection; reconciliation covers missed or overflowed events</td></tr>
+<tr><td>Detect, do not block</td><td>Blocking downloads</td><td>Safety: a monitor must never stop an engineer responding to a process upset</td></tr>
+<tr><td>JSON lines</td><td>Syslog / database</td><td>Self-describing, append-only, natively parsed by SIEMs</td></tr>
+<tr><td>Fail closed</td><td>Best-effort comparison</td><td>A false "clean" is the most dangerous outcome for an integrity control</td></tr>
+</table>
+
+<!-- ===================================================================== -->
+<!-- CHAPTER 5                                                              -->
+<!-- ===================================================================== -->
+<h1 class="chapter" data-n="5">Implementation</h1>
+
+<h2>5.1 Technologies Used</h2>
+<!--TAB id="tech" cap="Technologies and libraries"-->
+<table class="small">
+<tr><th>Technology</th><th>Version</th><th>Use</th></tr>
+<tr><td>Python</td><td>3.14.0 (≥3.10 supported)</td><td>Implementation language</td></tr>
+<tr><td><code>watchdog</code></td><td>7.1.1</td><td>Cross-platform file-system event observer [22]</td></tr>
+<tr><td><code>hashlib</code> / <code>hmac</code> / <code>secrets</code></td><td>stdlib</td><td>SHA-256, HMAC-SHA256, key generation</td></tr>
+<tr><td><code>argparse</code>, <code>json</code>, <code>threading</code>, <code>uuid</code></td><td>stdlib</td><td>CLI, serialisation, concurrency, IDs</td></tr>
+<tr><td><code>unittest</code>, <code>tracemalloc</code></td><td>stdlib</td><td>Automated tests and benchmark memory measurement</td></tr>
+<tr><td>Splunk (UF + Enterprise)</td><td>templates</td><td>SIEM ingestion, dashboard and SPL searches [24]</td></tr>
+<tr><td>Git / GitHub</td><td>—</td><td>Version control and publication</td></tr>
+</table>
+
+<h2>5.2 Project Structure</h2>
+<pre class="code">plc-fim-watchdog-v2/
+├── fim_watchdog.py           # CLI + core engine
+├── fim_support.py            # hardening helpers (validation, analysis, log HMAC)
+├── demo_tamper.py            # reversible attack simulation
+├── engineering_workstation/PLC_Projects/   # mock engineering directory (8 files)
+│   ├── Line1_Conveyor/  main_program.st, safety_interlocks.st, Line1_Conveyor.L5X, io_map.csv
+│   └── Boiler_Control/  boiler_logic.st, controller_config.json, hmi_tags.xml
+├── baseline/                 # manifest.json + history/ (generated, git-ignored)
+├── logs/                     # fim_alerts.jsonl (generated, git-ignored)
+├── config/severity_rules.example.json
+├── tests/  test_fim.py, test_hardening.py
+├── benchmarks/benchmark_fim.py
+└── integrations/  splunk/ (TA-plc-fim, searches.md), windows/README.md</pre>
+
+<h2>5.3 Mock Engineering Environment</h2>
+<p>The mock directory (objective O1) represents two plant areas. <b>Line1_Conveyor</b> contains an IEC 61131-3 main program with a start/stop seal-in circuit, E-stop permissive and jam timer, a safety-interlock function block, a Rockwell L5X export and an I/O map. <b>Boiler_Control</b> contains burner logic with a 12.5 bar trip constant, HMI tag definitions and a controller configuration. All content is synthetic.</p>
+<pre class="code">(* Boiler Control - Pressure and burner management *)
+PROGRAM BOILER
+VAR CONSTANT
+    MAX_PRESSURE : REAL := 12.5;      (* bar - trip point, DO NOT RAISE *)
+    HIGH_ALARM   : REAL := 11.0;
+END_VAR
+BurnerEnable := DrumPressure &lt; MAX_PRESSURE;
+ReliefAlarm  := DrumPressure &gt;= HIGH_ALARM;
+END_PROGRAM</pre>
+
+<h2>5.4 Key Implementation Details</h2>
+<h3>5.4.1 Stable SHA-256 hashing</h3>
+<p>Files are streamed in 64 KiB chunks. A read is accepted only if size, nanosecond mtime and inode are identical before and after hashing; otherwise it is retried with back-off, which avoids hashing a half-written file.</p>
+<pre class="code">def sha256_file(path, retries=5):
+    for attempt in range(retries):
+        if support.is_link(path):
+            raise OSError("Symbolic link/reparse point not supported")
+        before = path.stat()
+        h = hashlib.sha256()
+        with open(path, "rb") as fh:
+            for block in iter(lambda: fh.read(CHUNK), b""):   # CHUNK = 64 KiB
+                h.update(block)
+        after = path.stat()
+        if (before.st_size, before.st_mtime_ns, before.st_ino) == \
+           (after.st_size, after.st_mtime_ns, after.st_ino):
+            return h.hexdigest()
+        time.sleep(0.2 * (attempt + 1))</pre>
+<h3>5.4.2 Signing and verifying the baseline</h3>
+<pre class="code">def _canonical(body):  return json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+def sign(body, key):    return hmac.new(key, _canonical(body), hashlib.sha256).hexdigest()
+
+def load_baseline(manifest_path, key_file):
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    stored = manifest.pop("hmac_sha256", "")
+    key = load_or_create_key(key_file, create=False)
+    ok = isinstance(stored, str) and hmac.compare_digest(stored, sign(manifest, key))
+    if ok:
+        support.validate_manifest(manifest)      # schema checked only after authentication
+    return manifest, ok</pre>
+<h3>5.4.3 Comparison and classification</h3>
+<pre class="code">def evaluate_file(rel_path, current_hash, baseline_files):
+    entry = baseline_files.get(rel_path)
+    if entry is None:
+        if current_hash is None: return None
+        sev = "CRITICAL" if classify(rel_path) == "CRITICAL" else "WARNING"
+        return Alert(sev, "FILE_ADDED", rel_path, "File not present in baseline ...", None, current_hash)
+    if current_hash is None:
+        return Alert("CRITICAL", "FILE_DELETED", rel_path, "...", entry["sha256"], None)
+    if current_hash != entry["sha256"]:
+        sev = classify(rel_path) if classify(rel_path) != "WARNING" else "HIGH"
+        return Alert(sev, "HASH_MISMATCH", rel_path, "...", entry["sha256"], current_hash)
+    return None</pre>
+<h3>5.4.4 Change context</h3>
+<p>For UTF-8 Structured Text and JSON files up to 256 KiB, the baseline stores additional analysis. ST files are tokenised with a conservative lexer that drops comments and whitespace; the token-list hash tells the analyst whether a change was <code>st_tokens_unchanged</code> (comments/formatting only) or <code>st_tokens_changed</code> (logic). JSON files store a digest per field path, so an alert lists which fields changed (e.g. <code>/remote_write_access</code>) without storing plaintext values. This context <b>never lowers severity</b>; a comment-only change to a logic file is still CRITICAL.</p>
+<h3>5.4.5 Tamper-evident logging</h3>
+<pre class="code">record.update(session_id=..., sequence=self.sequence, baseline_id=..., previous_hmac=self.previous_hmac)
+record["record_hmac"] = hmac.new(log_key(K), canonical(record), hashlib.sha256).hexdigest()
+# log_key(K) = HMAC(K, b"plc-fim/log-auth/v1")  -- domain separation from the manifest key</pre>
+
+<h2>5.5 Command-Line Interface</h2>
+<!--TAB id="cli" cap="CLI commands and exit codes"-->
+<table class="small">
+<tr><th>Command</th><th>Purpose</th><th>Exit codes</th></tr>
+<tr><td><code>baseline [--policy]</code></td><td>Initial enrolment of a known-good tree (refuses to overwrite)</td><td>0 / 2</td></tr>
+<tr><td><code>rebaseline --ticket --approver [--policy]</code></td><td>Approved replacement; archives previous manifest</td><td>0 / 2</td></tr>
+<tr><td><code>verify [--expected-baseline-id]</code></td><td>Offline audit</td><td>0 clean, 1 non-critical, 2 critical</td></tr>
+<tr><td><code>watch [--backend native|reconcile]</code></td><td>Real-time monitoring with heartbeat</td><td>0 orderly stop, 2 trust/monitor failure</td></tr>
+<tr><td><code>compare --previous FILE</code></td><td>Diff two signed baselines</td><td>0 / 2</td></tr>
+<tr><td><code>verify-log</code></td><td>Verify record HMACs and sequence chain (incl. rotated logs)</td><td>0 / 2</td></tr>
+<tr><td><code>check-evidence --evidence FILE</code></td><td>Compare externally collected SHA-256 of exported artefact</td><td>0 match, 2 mismatch</td></tr>
+</table>
+
+<h2>5.6 Attack Simulation</h2>
+<p><code>demo_tamper.py tamper</code> backs up the targets, then appends a comment to <code>boiler_logic.st</code> and <code>safety_interlocks.st</code>, adds whitespace to <code>controller_config.json</code>, deletes <code>io_map.csv</code> and injects <code>fim_demo.st</code>. The changes are deliberately benign and fully reversible with <code>restore</code>. Because the raw hash is authoritative, even a comment-only change produces a CRITICAL alert, which demonstrates the strictness required by objective O7.</p>
+
+<h2>5.7 SIEM Integration</h2>
+<p>A Splunk technology add-on is provided: <code>props.conf</code> parses each JSON line as one event with the UTC timestamp; the Universal Forwarder monitors <code>logs/fim_alerts.jsonl*</code> into index <code>plc_fim</code>; a dashboard shows critical events, reporting hosts and deviating files; and SPL searches detect critical alerts and <b>missing heartbeats</b> (a host silent for more than 90 s). These are configuration templates and were not executed against a live Splunk server.</p>
+<pre class="code">index=plc_fim sourcetype=plc:fim:json severity=CRITICAL earliest=-5m
+| dedup session_id sequence
+| table _time host event path message baseline_id session_id sequence</pre>
+
+<h2>5.8 Implementation Screenshots</h2>
+<p>All screenshots in this report were produced from the outputs of actual runs on Windows 11 (8 December 2026) captured in <code>docs/windows-run/</code>.</p>
+<!--FIG id="shot_baseline" src="shot_01_baseline.png" w="100" cap="Creating the signed baseline: 8 files hashed, INFO BASELINE_CREATED"-->
+<!--FIG id="json" src="shot_09_json_record.png" w="78" cap="A real signed JSON alert record from logs/fim_alerts.jsonl"-->
+
+<!-- ===================================================================== -->
+<!-- CHAPTER 6                                                              -->
+<!-- ===================================================================== -->
+<h1 class="chapter" data-n="6">Testing and Results</h1>
+
+<h2>6.1 Test Strategy</h2>
+<p>The system was verified at four levels: <b>(1) unit and integration tests</b> with Python <code>unittest</code> on temporary copies of the mock project; <b>(2) system tests</b> that drive the real CLI end to end; <b>(3) security tests</b> that attack the tool itself (manifest, log and baseline replacement); and <b>(4) performance benchmarks</b> on synthetic trees of up to 10,000 files. The friend-contributed v2 had previously been tested only on Linux <i>without</i> the <code>watchdog</code> library, so its native real-time tests had been skipped. All tests in this chapter were re-executed on Windows with <code>watchdog</code> 7.1.1 installed.</p>
+<!--TAB id="testenv" cap="Test environment"-->
+<table class="small">
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>Platform</td><td>Windows-11-10.0.26300-SP0, AMD64</td></tr>
+<tr><td>Python / watchdog</td><td>3.14.0 in a dedicated virtual environment / 7.1.1</td></tr>
+<tr><td>Data</td><td>Mock PLC project (8 files) and synthetic 1 KiB files for benchmarks</td></tr>
+<tr><td>Date</td><td>8 December 2026</td></tr>
+</table>
+
+<h2>6.2 Automated Test Results</h2>
+<p>The suite contains <b>36 tests</b>: the 7 original v1 regression tests and 29 hardening tests. On Windows, <b>35 passed, 1 was skipped and 0 failed</b> ({{fig:tests}}, {{fig:testshot}}). The skipped test creates a symbolic link, which requires administrator privilege on Windows; link rejection itself is implemented and was validated on Linux by the contributor. The two <b>native</b> watchdog tests (<code>test_native_directory_move</code> and <code>test_native_no_feedback_from_reads</code>) and the original real-time test, which could not run in the contributor's environment, <b>passed</b>.</p>
+<!--FIG id="tests" src="chart_tests.png" w="100" cap="Automated test results by category on Windows 11"-->
+<!--TAB id="tc" cap="Validation matrix: scenario, evidence and result on Windows"-->
+<table class="small ids">
+<tr><th>ID</th><th>Scenario</th><th>Evidence</th><th>Result</th></tr>
+<tr><td>TC-01</td><td>Approved files are clean</td><td>unit + CLI (<code>verify</code> exit 0)</td><td class="pass">PASS</td></tr>
+<tr><td>TC-02</td><td>Offline PLC source modification</td><td>unit + CLI ({{fig:offline}})</td><td class="pass">PASS</td></tr>
+<tr><td>TC-03</td><td>Native real-time modification</td><td>unit + CLI ({{fig:realtime}})</td><td class="pass">PASS</td></tr>
+<tr><td>TC-04</td><td>Configuration modification → HIGH</td><td>unit + CLI</td><td class="pass">PASS</td></tr>
+<tr><td>TC-05/06</td><td>Deleted file / new PLC source file → CRITICAL</td><td>unit + CLI</td><td class="pass">PASS</td></tr>
+<tr><td>TC-07</td><td>Rename = delete + add</td><td>unit</td><td class="pass">PASS</td></tr>
+<tr><td>TC-08</td><td>Restore during monitoring → INFO RESTORED</td><td>unit + CLI</td><td class="pass">PASS</td></tr>
+<tr><td>TC-09</td><td>Manifest integrity violation</td><td>unit + CLI ({{fig:manifest}})</td><td class="pass">PASS</td></tr>
+<tr><td>TC-10</td><td>Temporary/editor files ignored</td><td>unit + benchmark</td><td class="pass">PASS</td></tr>
+<tr><td>TC-11</td><td>Offline change detected at watch start-up</td><td>unit</td><td class="pass">PASS</td></tr>
+<tr><td>TC-12/13</td><td>Missing/invalid key; malformed manifest → fail closed</td><td>unit</td><td class="pass">PASS</td></tr>
+<tr><td>TC-14</td><td>Heartbeat stops with monitor</td><td>unit</td><td class="pass">PASS</td></tr>
+<tr><td>TC-15</td><td>Whole directory moved (native + reconcile)</td><td>unit</td><td class="pass">PASS</td></tr>
+<tr><td>TC-16/17</td><td>Unapproved overwrite rejected; approved rebaseline + compare</td><td>unit + CLI ({{fig:rebase}})</td><td class="pass">PASS</td></tr>
+<tr><td>TC-18</td><td>Rollback to older signed baseline with ID pin</td><td>unit</td><td class="pass">PASS</td></tr>
+<tr><td>TC-19/20</td><td>Wrong root, invalid schema, unreadable file, missing root</td><td>unit</td><td class="pass">PASS</td></tr>
+<tr><td>TC-21/22</td><td>ST token context; JSON fields; policy cannot downgrade</td><td>unit</td><td class="pass">PASS</td></tr>
+<tr><td>TC-23</td><td>Log tampering, sequence gap, rotation, bounded memory</td><td>unit + CLI ({{fig:logtamper}})</td><td class="pass">PASS</td></tr>
+<tr><td>TC-24</td><td>External evidence match / mismatch / wrong scope</td><td>unit + CLI</td><td class="pass">PASS</td></tr>
+<tr><td>TC-25</td><td>Legacy v1 manifest compatibility</td><td>unit</td><td class="pass">PASS</td></tr>
+<tr><td>TC-26</td><td>Symbolic link rejection</td><td>unit</td><td class="skip">SKIPPED (needs admin on Windows)</td></tr>
+<tr><td>TC-27</td><td>No alert feedback from the monitor's own reads (native)</td><td>unit</td><td class="pass">PASS</td></tr>
+<tr><td>TC-28</td><td>Live Splunk ingestion and Windows 4663 correlation</td><td>—</td><td class="skip">NOT EXECUTED (no SIEM)</td></tr>
+</table>
+<!--FIG id="testshot" src="shot_16_unit_tests.png" w="92" cap="Unit test run on Windows: Ran 36 tests — OK (skipped=1)"-->
+
+<h2>6.3 Functional Demonstration: Offline Tampering (Objective O7)</h2>
+<p>With the monitor stopped, the baseline was created and verified clean (exit code 0). The attack simulation was then executed and <code>verify</code> run again ({{fig:tamper}}, {{fig:offline}}).</p>
+<!--FIG id="tamper" src="shot_03_tamper.png" w="62" cap="Offline tampering of the mock engineering directory"-->
+<!--FIG id="offline" src="shot_04_verify_tampered.png" w="100" cap="verify after offline tampering: 5 alerts, 4 CRITICAL, exit code 2"-->
+<p><b>Result:</b> all five changes were detected: four CRITICAL (two logic modifications, one injected logic file, one deleted file) and one HIGH (configuration change). Each alert shows the baseline and current SHA-256, and the command exited with code 2. After <code>demo_tamper.py restore</code>, <code>verify</code> returned "Integrity OK" with exit code 0.</p>
+<!--FIG id="demo" src="chart_demo_detection.png" w="70" cap="Detection outcome per simulated offline change"-->
+
+<h2>6.4 Real-Time Detection</h2>
+<p><code>watch</code> was started with a 5 s heartbeat; the same tamper and restore were executed from another process ({{fig:realtime}}). All five deviations were reported in real time and each was later confirmed as INFO RESTORED, including the removal of the injected file. Heartbeats appeared at the configured interval.</p>
+<!--FIG id="realtime" src="shot_07_watch_realtime.png" w="100" cap="Native real-time monitoring: alerts, heartbeats and restoration events"-->
+
+<h2>6.5 Security Tests Against the Tool Itself</h2>
+<!--FIG id="manifest" src="shot_10_manifest_tampered.png" w="100" cap="Attacker edits a hash in manifest.json: BASELINE_TAMPERED, comparisons refused, exit 2"-->
+<!--FIG id="logtamper" src="shot_11_log_tampered.png" w="74" cap="Downgrading a record in the alert log is detected by verify-log (exit 2)"-->
+<!--FIG id="unapproved" src="shot_12_unapproved_rebaseline.png" w="100" cap="Unapproved attempt to overwrite the baseline is rejected"-->
+<!--FIG id="rebase" src="shot_13_rebaseline_compare.png" w="86" cap="Approved rebaseline with ticket and approver, followed by a signed version comparison"-->
+<p>The approved-change test appended a comment to <code>main_program.st</code> under ticket CHG-2026-014. <code>compare</code> reported exactly one modified file with <code>change_kind: st_tokens_unchanged</code>, which correctly indicates that only comments or formatting changed. The external evidence check returned EXTERNAL_DIGEST_MATCH (INFO, exit 0) for the correct digest and EXTERNAL_DIGEST_MISMATCH (CRITICAL, exit 2) for a wrong one.</p>
+
+<h2>6.6 Performance Evaluation</h2>
+<p>The benchmark creates synthetic trees of 1 KiB files and repeats baseline and verify three times per size (median reported). Monitor tests perform ten modify/restore trials and five benign operations (touch and temporary-file creation) for each backend.</p>
+<!--TAB id="perf" cap="Measured scalability on Windows 11 (median of 3 runs)"-->
+<table class="small">
+<tr><th>Files</th><th>Baseline (s)</th><th>Verify (s)</th><th>Verify CPU (s)</th><th>Peak Python allocation (MiB)</th></tr>
+<tr><td>100</td><td>0.083</td><td>0.087</td><td>0.063</td><td>0.30</td></tr>
+<tr><td>1,000</td><td>0.759</td><td>0.717</td><td>0.672</td><td>1.33</td></tr>
+<tr><td>10,000</td><td>7.921</td><td>6.807</td><td>6.625</td><td>12.34</td></tr>
+</table>
+<!--FIG id="scal" src="chart_scalability.png" w="100" cap="Baseline/verify time and memory versus tree size"-->
+<!--TAB id="lattab" cap="Real-time monitoring results (10 trials, 5 benign operations per backend)"-->
+<table class="small">
+<tr><th>Backend</th><th>Detected</th><th>Median latency</th><th>Max latency</th><th>False alerts</th><th>Idle CPU (1 core)</th></tr>
+<tr><td>Native <code>watchdog</code> (reconcile every 30 s)</td><td>10/10</td><td>1,534 ms</td><td>1,563 ms</td><td>0/5</td><td>0.78 %</td></tr>
+<tr><td>Reconciliation only (every 0.2 s)</td><td>10/10</td><td>189 ms</td><td>262 ms</td><td>0/5</td><td>2.34 %</td></tr>
+</table>
+<!--FIG id="lat" src="chart_latency.png" w="100" cap="Detection latency per trial for both monitoring backends"-->
+
+<h2>6.7 Requirements Traceability</h2>
+<!--TAB id="trace" cap="Requirements traceability matrix"-->
+<table class="small">
+<tr><th>Requirement</th><th>Verified by</th><th>Status</th></tr>
+<tr><td>FR-01, FR-02, FR-03</td><td>{{fig:shot_baseline}}, TC-09, TC-12/13, TC-19</td><td class="pass">Met</td></tr>
+<tr><td>FR-04</td><td>{{fig:offline}}, exit codes 0/2</td><td class="pass">Met</td></tr>
+<tr><td>FR-05, FR-06</td><td>{{fig:realtime}}, TC-03, TC-11, TC-15</td><td class="pass">Met</td></tr>
+<tr><td>FR-07</td><td>{{fig:demo}}, TC-04–06, TC-21/22</td><td class="pass">Met</td></tr>
+<tr><td>FR-08, FR-09</td><td>{{fig:json}}, {{fig:logtamper}}, TC-23</td><td class="pass">Met</td></tr>
+<tr><td>FR-10, FR-11</td><td>{{fig:unapproved}}, {{fig:rebase}}, TC-16–18</td><td class="pass">Met</td></tr>
+<tr><td>FR-12, FR-13</td><td>TC-10, TC-14, benchmark (0 false alerts)</td><td class="pass">Met</td></tr>
+<tr><td>FR-14, FR-15</td><td>{{fig:tamper}}, TC-24</td><td class="pass">Met</td></tr>
+<tr><td>NFR-01</td><td>TC-09, TC-12/13, TC-19/20</td><td class="pass">Met</td></tr>
+<tr><td>NFR-02</td><td>Native median 1.53 s (target ≈2 s); 1,000 files verified in 0.72 s</td><td class="pass">Met</td></tr>
+<tr><td>NFR-03, NFR-04</td><td>Idle CPU 0.78 %; 0/5 false alerts; bounded alerts and rotation (TC-23)</td><td class="pass">Met</td></tr>
+<tr><td>NFR-07</td><td>JSONL format; Splunk props template</td><td class="partial">Partially (no live SIEM)</td></tr>
+</table>
+
+<h2>6.8 Discussion</h2>
+<p><b>Detection effectiveness.</b> Every simulated attack on the project files was detected with the expected severity in both offline and real-time modes, and every attack on the tool's own state (manifest edit, log edit, unapproved overwrite, old-baseline replay) was detected or rejected. No false alerts were raised for benign touches or editor temporary files. These results satisfy objectives O2–O7.</p>
+<p><b>Latency finding.</b> On Windows, native detection had a median of 1.53 s, which is slower than the 0.5 s debounce alone would suggest. Instrumenting the raw <code>watchdog</code> events showed that they arrive ≈1.0 s after a write, because <code>watchdog</code> 7.x on Windows batches <code>ReadDirectoryChangesW</code> buffers for its 1-second default emitter timeout before dispatching them. The total ≈1.5 s is therefore 1.0 s library batching plus the project's 0.5 s debounce. The outlier in trial 10 (124 ms) was caught first by the 30 s periodic reconciliation, which demonstrates the value of the redundant scan path. The aggressive 0.2 s reconcile backend is faster (189 ms) but uses three times the idle CPU and does not scale to large trees, so the native backend remains the appropriate default. Lowering the observer timeout is a simple tuning option (Section 7.2).</p>
+<p><b>Scalability.</b> Audit time grows linearly at roughly 0.7 ms per file including file-system overhead on Windows: about 0.7 s for 1,000 files and 6.8 s for 10,000 files, with peak Python allocations of 12.3 MiB at 10,000 files. A typical PLC project folder contains tens to hundreds of files, so a full reconciliation completes in well under a second.</p>
+<p><b>Limitations.</b> The HMAC key is symmetric and stored on the same host; an administrator-level attacker could steal it, so off-host anchoring of baseline IDs and logs is essential in production. The approval fields are self-reported and are not tied to identity. Very short-lived changes that are reverted between events and scans may be missed. Vendor binary formats are hashed but not semantically compared. The Splunk integration and Windows 4663 attribution were not validated against live systems.</p>
+
+<!-- ===================================================================== -->
+<!-- CHAPTER 7                                                              -->
+<!-- ===================================================================== -->
+<h1 class="chapter" data-n="7">Conclusion and Future Work</h1>
+
+<h2>7.1 Conclusion</h2>
+<p>This project delivered a working file integrity monitoring watchdog for PLC project files on OT engineering workstations. Starting from a mock engineering directory, the system computes SHA-256 fingerprints, stores them in an HMAC-signed baseline manifest, and detects modifications, additions and deletions both offline and in real time with the Python <code>watchdog</code> library. Alerts are ranked by the criticality of the file type and recorded in a tamper-evident JSON-lines log that is ready for SIEM ingestion. The v2 hardening adds fail-closed trust checks, an approved re-baselining workflow with version history, rollback pinning, change context for Structured Text and JSON files, heartbeats and periodic reconciliation.</p>
+<p>Evaluation on Windows 11 confirmed the required behaviour. Offline tampering produced 4 CRITICAL and 1 HIGH alerts with exit code 2. Real-time monitoring detected 10 of 10 changes with a median latency of 1.53 s and 0 false alerts. 35 of 36 automated tests passed (1 skipped for privilege reasons), and every attempt to tamper with the manifest or the log was detected. The project therefore meets its aim and objectives and provides a transparent, low-cost control aligned with IEC 62443-3-3 SR 3.4 and NIST SP 800-82.</p>
+
+<h2>7.2 Future Work</h2>
+<ol>
+<li><b>Lower native latency:</b> pass a smaller emitter timeout (e.g. <code>Observer(timeout=0.2)</code>) and make debounce configurable per site, then re-measure.</li>
+<li><b>Asymmetric signatures:</b> sign baselines with Ed25519 so that workstations can verify but not create baselines; keep the signing key on a separate approval server or HSM.</li>
+<li><b>Off-host anchoring:</b> periodically publish baseline IDs and log checkpoints to a remote, append-only store (SIEM, WORM storage) to detect deletion of whole log sessions.</li>
+<li><b>Vendor-aware diffing:</b> parse L5X/XML exports to show added, removed and changed rungs, tags and set-points.</li>
+<li><b>Controller-side correlation:</b> integrate read-only collection of controller program checksums and vendor download logs, and correlate them with FIM alerts.</li>
+<li><b>Production deployment:</b> run as a Windows service with NTFS ACLs, validate live Splunk ingestion and the missing-heartbeat alert, and correlate Windows event 4663 for user/process attribution [25].</li>
+<li><b>Identity-bound approvals:</b> integrate re-baselining with an authenticated change-management system (MOC) instead of free-text approver fields.</li>
+</ol>

@@ -1,0 +1,6 @@
+{
+  "file_overrides": {
+    "Boiler_Control/controller_config.json": "CRITICAL",
+    "Line1_Conveyor/io_map.csv": "CRITICAL"
+  }
+}

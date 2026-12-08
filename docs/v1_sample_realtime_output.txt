@@ -1,3 +1,5 @@
+Historical v1 sample (not executed by v2; old demonstration behavior).
+
 [*] Startup integrity audit of C:\CY\physical\plc-fim-watchdog\engineering_workstation\PLC_Projects
 [+] All files match the secure baseline.
 [*] Watching C:\CY\physical\plc-fim-watchdog\engineering_workstation\PLC_Projects (Ctrl+C to stop)

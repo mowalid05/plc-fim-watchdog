@@ -1,0 +1,49 @@
+[+] Baseline created: 8 files -> /tmp/tmp.FTDyfCSNLt/baseline/manifest.json
+    3b18ebeadd6f083f1ac0c93a67b4af43bfac5fecb6f0e06d8a03da1008f803d0  Boiler_Control/boiler_logic.st
+    0a0a1cd6e2233ac5bf32d9f08fa983a8a9ea87b2220c24b8479d894af39c8226  Boiler_Control/controller_config.json
+    07aed4a9cab6c9cc6b35206b2cfd288f8d7877fbc0b8b896c6f5dc3732a45a0f  Boiler_Control/hmi_tags.xml
+    86ba119a60859ef17e5c20ee7f8f9ea134b820f0da9b4f6b33c4f735ef0f747a  Line1_Conveyor/Line1_Conveyor.L5X
+    888af1da7f853d54a58d9836f070d1411a9b5a26139b0a9c3c6d0d2b5ff504b9  Line1_Conveyor/io_map.csv
+    4b586a9153c20053d98ca6c646787715c967ea82e2a96cdaab5b8202a19ae9c4  Line1_Conveyor/main_program.st
+    ffebd571a765ca47b301cf58bc6a7f1ff3d27ecc3974a0e7f8303d82c443f00c  Line1_Conveyor/safety_interlocks.st
+    2138403c9e7fb59ebda03ac1850c6b5bc7d3be91258f9406c914ebd01c9688f9  README.txt
+2026-12-03T07:43:00.332+00:00 [INFO] BASELINE_CREATED manifest.json - Authenticated baseline committed
+BASELINE_EXIT=0
+[+] Integrity OK - all files match the secure baseline.
+CLEAN_EXIT=0
+[DEMO] comment added: Boiler_Control/boiler_logic.st
+[DEMO] comment added: Line1_Conveyor/safety_interlocks.st
+[DEMO] whitespace added: Boiler_Control/controller_config.json
+[DEMO] mock mapping file removed: Line1_Conveyor/io_map.csv
+[DEMO] mock file added: fim_demo.st
+2026-12-03T07:43:02.469+00:00 [CRITICAL] HASH_MISMATCH    Boiler_Control/boiler_logic.st - SHA-256 differs from secure baseline - unapproved or potentially unauthorized modification
+                              baseline: 3b18ebeadd6f083f1ac0c93a67b4af43bfac5fecb6f0e06d8a03da1008f803d0
+                              current : d9b799a84cac54a6d1ee82e4eb218136bdd185018ef3b7c7e4be6084f876ea95
+2026-12-03T07:43:02.469+00:00 [HIGH] HASH_MISMATCH    Boiler_Control/controller_config.json - SHA-256 differs from secure baseline - unapproved or potentially unauthorized modification
+                              baseline: 0a0a1cd6e2233ac5bf32d9f08fa983a8a9ea87b2220c24b8479d894af39c8226
+                              current : 4ad21a0af7c75ebc7d059ba7a96c9d34ff980525fcff3b88f56689e6ce2ecd7c
+2026-12-03T07:43:02.469+00:00 [CRITICAL] FILE_ADDED       Line1_Conveyor/fim_demo.st - File not present in baseline (possible implant / unapproved logic)
+                              baseline: -
+                              current : 42da5d5620add17ad14e041cfef1cf75b39fbb7020a60a4669baad359c4c2ab5
+2026-12-03T07:43:02.469+00:00 [CRITICAL] FILE_DELETED     Line1_Conveyor/io_map.csv - Baselined PLC project file is missing
+                              baseline: 888af1da7f853d54a58d9836f070d1411a9b5a26139b0a9c3c6d0d2b5ff504b9
+                              current : -
+2026-12-03T07:43:02.469+00:00 [CRITICAL] HASH_MISMATCH    Line1_Conveyor/safety_interlocks.st - SHA-256 differs from secure baseline - unapproved or potentially unauthorized modification
+                              baseline: ffebd571a765ca47b301cf58bc6a7f1ff3d27ecc3974a0e7f8303d82c443f00c
+                              current : d04ccdb1e871b899ad3f9cd6416112658845587c38a9138a7499cd809fdd4c48
+[!] 5 integrity alert(s), 4 CRITICAL. Log: /tmp/tmp.FTDyfCSNLt/logs/fim_alerts.jsonl
+OFFLINE_EXIT=2
+[RESTORE] Boiler_Control/boiler_logic.st
+[RESTORE] Line1_Conveyor/safety_interlocks.st
+[RESTORE] Boiler_Control/controller_config.json
+[RESTORE] Line1_Conveyor/io_map.csv
+[+] Integrity OK - all files match the secure baseline.
+RESTORE_EXIT=0
+{
+  "records": 6,
+  "issues": []
+}
+LOG_VERIFY_EXIT=0
+[CRITICAL] BASELINE_ERROR: Baseline exists; approved replacement requires rebaseline, ticket and approver
+2026-12-03T07:43:05.382+00:00 [CRITICAL] COMMAND_ERROR    baseline - Baseline exists; approved replacement requires rebaseline, ticket and approver
+REPEAT_BASELINE_EXIT=2

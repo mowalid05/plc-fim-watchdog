@@ -1,0 +1,24 @@
+PS> python fim_watchdog.py rebaseline --ticket CHG-2026-014 --approver "OT Lead" --policy config/severity_rules.example.json
+[+] Baseline created: 8 files -> C:\CY\physical\plc-fim-watchdog-v2\plc-fim-watchdog-v2\baseline\manifest.json
+2026-12-08T09:31:52.537+00:00 [INFO] BASELINE_APPROVED manifest.json - Authenticated baseline committed
+exit code = 0
+
+PS> python fim_watchdog.py compare --previous baseline/history/<previous-id>.json
+{
+  "previous_id": "681ea86a94d54296a4b943f9ac59113c",
+  "current_id": "9d2c6b94a9544c199a562686a90dda7f",
+  "approval": {
+    "ticket": "CHG-2026-014",
+    "approver": "OT Lead"
+  },
+  "changes": [
+    {
+      "path": "Line1_Conveyor/main_program.st",
+      "change": "modified",
+      "expected_sha256": "4b586a9153c20053d98ca6c646787715c967ea82e2a96cdaab5b8202a19ae9c4",
+      "actual_sha256": "81880640df451c517c1fba2294c9e962dcea2b579619c14b9ec1024008d57e16",
+      "change_kind": "st_tokens_unchanged"
+    }
+  ]
+}
+exit code = 0

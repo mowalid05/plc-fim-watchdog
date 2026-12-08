@@ -1,0 +1,5 @@
+PS> python demo_tamper.py restore
+[RESTORE] Boiler_Control/boiler_logic.st
+[RESTORE] Line1_Conveyor/safety_interlocks.st
+[RESTORE] Boiler_Control/controller_config.json
+[RESTORE] Line1_Conveyor/io_map.csv

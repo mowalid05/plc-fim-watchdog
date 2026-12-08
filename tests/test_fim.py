@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import shutil
 import sys
@@ -36,7 +37,7 @@ class FimTestCase(unittest.TestCase):
 
     def test_offline_modification_is_critical(self):
         p = self.root / "Boiler_Control" / "boiler_logic.st"
-        p.write_text(p.read_text().replace("12.5", "25.0"))
+        p.write_bytes(p.read_bytes() + b"\n(* FIM test *)\n")
         fim.verify(self.root, self.manifest, self.key, self.sink)
         self.assertIn(("HASH_MISMATCH", "Boiler_Control/boiler_logic.st", "CRITICAL"), self.events())
 
@@ -50,7 +51,7 @@ class FimTestCase(unittest.TestCase):
 
     def test_config_change_is_high(self):
         p = self.root / "Boiler_Control" / "controller_config.json"
-        p.write_text(p.read_text().replace("false", "true"))
+        p.write_text(p.read_text() + "\n")
         fim.verify(self.root, self.manifest, self.key, self.sink)
         self.assertIn(("HASH_MISMATCH", "Boiler_Control/controller_config.json", "HIGH"), self.events())
 
@@ -68,6 +69,7 @@ class FimTestCase(unittest.TestCase):
         fim.verify(self.root, self.manifest, self.key, self.sink)
         self.assertEqual(self.sink.alerts, [])
 
+    @unittest.skipUnless(importlib.util.find_spec("watchdog"), "native watchdog dependency unavailable")
     def test_realtime_watch_detects_change(self):
         stop = threading.Event()
         t = threading.Thread(target=fim.watch,
@@ -77,9 +79,9 @@ class FimTestCase(unittest.TestCase):
         time.sleep(1.0)
         p = self.root / "Line1_Conveyor" / "safety_interlocks.st"
         original = p.read_bytes()
-        p.write_bytes(original.replace(b"GuardDoorClosed AND", b"TRUE OR"))
+        p.write_bytes(original + b"\n(* FIM live test *)\n")
         deadline = time.time() + 5
-        while time.time() < deadline and not self.sink.alerts:
+        while time.time() < deadline and not any(a.event == "HASH_MISMATCH" for a in self.sink.alerts):
             time.sleep(0.1)
         p.write_bytes(original)
         deadline = time.time() + 5

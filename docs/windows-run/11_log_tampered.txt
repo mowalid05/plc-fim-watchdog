@@ -1,0 +1,11 @@
+PS> # attacker downgrades record #4 severity in the alert log
+PS> python fim_watchdog.py verify-log --log tampered.jsonl
+{
+  "records": 19,
+  "issues": [
+    "tampered.jsonl:4: invalid record HMAC",
+    "tampered.jsonl:5: sequence or chain discontinuity",
+    "tampered.jsonl:6: sequence or chain discontinuity"
+  ]
+}
+exit code = 2

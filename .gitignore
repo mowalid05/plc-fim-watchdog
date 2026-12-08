@@ -7,3 +7,10 @@ baseline/manifest.json
 logs/
 .demo_backup/
 *.key
+baseline/history/
+baseline/*.lock
+baseline/.fim-*
+
+# deliverables build tooling
+deliverables/build/node_modules/
+deliverables/build/report.html

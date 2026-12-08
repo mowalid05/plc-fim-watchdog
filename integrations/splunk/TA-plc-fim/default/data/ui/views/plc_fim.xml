@@ -1,0 +1,12 @@
+<dashboard version="1.1" theme="light">
+  <label>OT Security - PLC File Integrity</label>
+  <description>Integrity alerts, asset changes and monitor health. Not live PLC attestation.</description>
+  <row>
+    <panel><single><title>Critical events (24h)</title><search><query>index=plc_fim sourcetype=plc:fim:json severity=CRITICAL | dedup session_id sequence | stats count</query><earliest>-24h</earliest><latest>now</latest></search></single></panel>
+    <panel><single><title>Active reporting hosts (2m)</title><search><query>index=plc_fim sourcetype=plc:fim:json event=HEARTBEAT | stats dc(host)</query><earliest>-2m</earliest><latest>now</latest></search></single></panel>
+    <panel><single><title>Files with deviations (24h)</title><search><query>index=plc_fim sourcetype=plc:fim:json (event=HASH_MISMATCH OR event=FILE_DELETED OR event=FILE_ADDED) | stats dc(path)</query><earliest>-24h</earliest><latest>now</latest></search></single></panel>
+  </row>
+  <row><panel><chart><title>Integrity events by severity</title><search><query>index=plc_fim sourcetype=plc:fim:json (event=HASH_MISMATCH OR event=FILE_DELETED OR event=FILE_ADDED OR event=BASELINE_TAMPERED OR event=BASELINE_ERROR) | dedup session_id sequence | timechart span=15m count by severity</query><earliest>-24h</earliest><latest>now</latest></search><option name="charting.chart">column</option></chart></panel></row>
+  <row><panel><table><title>Recent integrity violations</title><search><query>index=plc_fim sourcetype=plc:fim:json severity IN ("CRITICAL","HIGH","WARNING") | dedup session_id sequence | spath | table _time host severity event path details.asset details.change_kind details.changed_fields{} message | sort 0 -_time</query><earliest>-24h</earliest><latest>now</latest></search></table></panel></row>
+  <row><panel><table><title>Latest heartbeat per host and root (seen in last 24h)</title><search><query>index=plc_fim sourcetype=plc:fim:json event=HEARTBEAT | spath | stats latest(_time) as last_seen latest(details.backend) as backend latest(details.baseline_file_count) as files latest(details.deviations) as deviations by host monitored_root | eval age_seconds=round(now()-last_seen), status=if(age_seconds&gt;90,"STALE","REPORTING") | convert ctime(last_seen)</query><earliest>-24h</earliest><latest>now</latest></search></table></panel></row>
+</dashboard>

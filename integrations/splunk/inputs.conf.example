@@ -1,0 +1,12 @@
+# Install in the Windows Universal Forwarder local app configuration.
+# Change the path to your actual repository. Do not set crcSalt=<SOURCE>
+# for these rotating logs; a renamed file should retain its identity.
+[monitor://C:\PLC-FIM\plc-fim-watchdog-v2\logs\fim_alerts.jsonl*]
+disabled = 0
+index = plc_fim
+sourcetype = plc:fim:json
+# Optional Windows file auditing (enable scoped SACL first)
+# [WinEventLog://Security]
+# disabled = 0
+# index = windows
+# renderXml = true

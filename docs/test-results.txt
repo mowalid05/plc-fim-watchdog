@@ -1,0 +1,56 @@
+test_clean_baseline_has_no_alerts (test_fim.FimTestCase.test_clean_baseline_has_no_alerts) ... ok
+test_config_change_is_high (test_fim.FimTestCase.test_config_change_is_high) ... ok
+test_deleted_and_added_files (test_fim.FimTestCase.test_deleted_and_added_files) ... ok
+test_editor_temp_files_ignored (test_fim.FimTestCase.test_editor_temp_files_ignored) ... ok
+test_offline_modification_is_critical (test_fim.FimTestCase.test_offline_modification_is_critical) ... ok
+test_realtime_watch_detects_change (test_fim.FimTestCase.test_realtime_watch_detects_change) ... skipped 'native watchdog dependency unavailable'
+test_tampered_manifest_detected (test_fim.FimTestCase.test_tampered_manifest_detected) ... ok
+test_approved_version_and_compare (test_hardening.Hardening.test_approved_version_and_compare) ... ok
+test_comment_change_keeps_critical (test_hardening.Hardening.test_comment_change_keeps_critical) ... ok
+test_directory_move_reconciliation (test_hardening.Hardening.test_directory_move_reconciliation) ... [*] Startup integrity audit of /tmp/tmpb83lam5x/PLC_Projects
+[*] Watching /tmp/tmpb83lam5x/PLC_Projects (reconcile; Ctrl+C to stop)
+[*] Watchdog stopped.
+ok
+test_external_digest_contract (test_hardening.Hardening.test_external_digest_contract) ... ok
+test_heartbeat_stops_with_monitor (test_hardening.Hardening.test_heartbeat_stops_with_monitor) ... [*] Startup integrity audit of /tmp/tmpwjmram3_/PLC_Projects
+[*] Watching /tmp/tmpwjmram3_/PLC_Projects (reconcile; Ctrl+C to stop)
+[*] Watchdog stopped.
+ok
+test_invalid_key_length (test_hardening.Hardening.test_invalid_key_length) ... ok
+test_json_fields_and_asset_policy (test_hardening.Hardening.test_json_fields_and_asset_policy) ... ok
+test_legacy_v1_compatible (test_hardening.Hardening.test_legacy_v1_compatible) ... ok
+test_log_authentication_and_modified_record (test_hardening.Hardening.test_log_authentication_and_modified_record) ... ok
+test_log_rotation_and_bounded_memory (test_hardening.Hardening.test_log_rotation_and_bounded_memory) ... ok
+test_log_sequence_gap (test_hardening.Hardening.test_log_sequence_gap) ... ok
+test_malformed_manifest_fails_closed (test_hardening.Hardening.test_malformed_manifest_fails_closed) ... ok
+test_manifest_tamper_no_comparisons (test_hardening.Hardening.test_manifest_tamper_no_comparisons) ... ok
+test_missing_key_fails_closed (test_hardening.Hardening.test_missing_key_fails_closed) ... ok
+test_missing_root (test_hardening.Hardening.test_missing_root) ... ok
+test_native_directory_move (test_hardening.Hardening.test_native_directory_move) ... skipped 'native watchdog dependency unavailable'
+test_native_no_feedback_from_reads (test_hardening.Hardening.test_native_no_feedback_from_reads) ... skipped 'native watchdog dependency unavailable'
+test_pinned_baseline_id_rejects_rollback (test_hardening.Hardening.test_pinned_baseline_id_rejects_rollback) ... ok
+test_policy_cannot_downgrade (test_hardening.Hardening.test_policy_cannot_downgrade) ... ok
+test_read_error_not_clean (test_hardening.Hardening.test_read_error_not_clean) ... ok
+test_rebaseline_rejected (test_hardening.Hardening.test_rebaseline_rejected) ... ok
+test_reconciliation_restore_and_heartbeat (test_hardening.Hardening.test_reconciliation_restore_and_heartbeat) ... [*] Startup integrity audit of /tmp/tmpg_geh8j9/PLC_Projects
+[*] Watching /tmp/tmpg_geh8j9/PLC_Projects (reconcile; Ctrl+C to stop)
+[*] Watchdog stopped.
+ok
+test_reject_authenticated_invalid_schema (test_hardening.Hardening.test_reject_authenticated_invalid_schema) ... ok
+test_rename_file (test_hardening.Hardening.test_rename_file) ... ok
+test_startup_offline_change (test_hardening.Hardening.test_startup_offline_change) ... [*] Startup integrity audit of /tmp/tmpofz4j5ud/PLC_Projects
+[*] Watching /tmp/tmpofz4j5ud/PLC_Projects (reconcile; Ctrl+C to stop)
+[*] Watchdog stopped.
+ok
+test_symlink_rejected (test_hardening.Hardening.test_symlink_rejected) ... ok
+test_token_diff (test_hardening.Hardening.test_token_diff) ... ok
+test_watch_rejects_manifest_change (test_hardening.Hardening.test_watch_rejects_manifest_change) ... [*] Startup integrity audit of /tmp/tmpo38qrue0/PLC_Projects
+[*] Watching /tmp/tmpo38qrue0/PLC_Projects (reconcile; Ctrl+C to stop)
+[*] Watchdog stopped.
+ok
+test_wrong_root (test_hardening.Hardening.test_wrong_root) ... ok
+
+----------------------------------------------------------------------
+Ran 36 tests in 1.091s
+
+OK (skipped=3)

@@ -1,118 +1,116 @@
-# PLC Project File Integrity Monitoring (FIM) Watchdog
+# PLC Project File Integrity Monitoring (FIM) Watchdog — v2
 
-A file integrity monitoring watchdog that detects unauthorized changes to PLC source and project files on an OT engineering workstation. It is built with Python 3, the [`watchdog`](https://pypi.org/project/watchdog/) library and SHA-256 hashing.
+A defensive OT engineering workstation laboratory prototype: Python 3.10+, native `watchdog` filesystem notifications, SHA-256 fingerprints, authenticated reference manifests and structured SOC telemetry. All eight original mock project files are preserved byte-for-byte. This system detects deviations from an approved file baseline; it does not infer authorization, control a PLC, or block a download.
 
-Attacks like Stuxnet and Triton/TRISIS worked by changing controller logic on, or through, engineering workstations. If someone edits a ladder routine, a Structured Text block or a safety set-point without approval, the change can reach the PLC on the next download. This tool catches those edits as they happen, and also catches edits made while it was not running.
+## Quick start (Windows PowerShell)
 
-## Features
+Extract this ZIP to `C:\PLC-FIM`, then:
 
-| Capability | Details |
+```powershell
+cd C:\PLC-FIM\plc-fim-watchdog-v2
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe fim_watchdog.py baseline
+.\.venv\Scripts\python.exe fim_watchdog.py verify
+$LASTEXITCODE
+```
+
+Activation is unnecessary; use the virtual environment interpreter directly. Default key: `~/.plc_fim/hmac.key` (override via `--key-file` or `FIM_KEY_FILE`). The default baseline and log are `baseline/manifest.json` and `logs/fim_alerts.jsonl`. Never distribute a real key, generated manifest or plant files. The initial `baseline` command must be executed on a known-good mock tree. Verify before using any demo.
+
+### Mandatory offline demonstration
+
+With the monitor stopped:
+
+```powershell
+.\.venv\Scripts\python.exe demo_tamper.py tamper
+.\.venv\Scripts\python.exe fim_watchdog.py verify
+$LASTEXITCODE
+.\.venv\Scripts\python.exe demo_tamper.py restore
+.\.venv\Scripts\python.exe fim_watchdog.py verify
+$LASTEXITCODE
+```
+
+The benign demo changes two mock ST comments and JSON whitespace, removes a mock CSV, and adds a comment-only ST artifact. With default policy, expect five deviation alerts (four CRITICAL, one HIGH), exit code 2, then clean verification (0). `st_tokens_unchanged` and `json_structure_unchanged` are analyst context, not proof of harmlessness. Never rebaseline simply to clear an alert.
+
+### Native monitoring (two terminals)
+
+Terminal 1:
+```powershell
+.\.venv\Scripts\python.exe fim_watchdog.py watch
+```
+Terminal 2 (same directory):
+```powershell
+.\.venv\Scripts\python.exe demo_tamper.py tamper
+```
+Wait until alerts appear in Terminal 1, then in Terminal 2:
+```powershell
+.\.venv\Scripts\python.exe demo_tamper.py restore
+```
+Observe restoration events and heartbeat, stop with Ctrl+C. For the actual assignment use the native backend (default). If dependency installation is temporarily unavailable, `watch --backend reconcile --reconcile-interval 1` enables explicitly labeled periodic scanning; this is **not** a native event-driven test. Default debounce is 0.5 s, reconciliation 30 s, heartbeat 30 s. Very short-lived deviations between events/scans can be missed.
+
+## Security and new capabilities
+
+| Feature | Behavior |
 |---|---|
-| **Secure baseline** | SHA-256 of every project file, saved in `baseline/manifest.json` |
-| **Signed manifest** | HMAC-SHA256 signature. The key is kept outside the monitored tree, so an attacker can't re-hash a tampered file into the baseline |
-| **Offline audit** | `verify` compares the current tree with the baseline (exit code `2` = critical) |
-| **Real-time watch** | `watch` audits once at startup, then re-hashes files on every create/modify/move/delete event, with debouncing |
-| **Severity model** | PLC logic (`.st .scl .L5X .ACD .ap17 .project ...`) → **CRITICAL**; config/tag/IO (`.xml .json .csv ...`) → **HIGH**; deleted files and new logic files → **CRITICAL**; files restored to their baseline hash → **INFO** |
-| **SIEM-ready log** | Writes every alert to `logs/fim_alerts.jsonl` as one JSON object per line |
-| **Noise filtering** | Ignores editor lock/temp files (`~$*`, `*.tmp`, `*.swp`, ...) and content-identical "touch" events |
+| Secure baseline | Atomic creation; HMAC-SHA256; schema validation; v2 root binding; exclusive update lock |
+| Fail closed | Invalid/missing key or manifest, wrong root, scan errors produce critical alerts; no comparison with untrusted hashes |
+| Approved update | `rebaseline` requires ticket and approver text, archives prior authenticated manifest and records parent ID |
+| Rollback check | `--expected-baseline-id` pins a baseline ID retrieved independently from trusted SOC/change records |
+| Monitoring | Subscribe before startup audit; periodic full reconciliation; directory move/delete handling; observer liveness checks; heartbeat |
+| Change context | Conservative ST lexical fingerprint, JSON changed field paths, signed per-file severity escalation; unknown/binary formats hash-only |
+| SOC | JSONL record HMAC and per-session sequence chain, bounded recent alerts, rotation, baseline ID, asset and authorization fields |
+| External evidence | Compare SHA-256 of the same exported bytes supplied by an external collector; does not verify controller runtime or collector identity |
 
-## Project layout
+Raw file SHA-256 remains authoritative. Semantic analysis is best-effort for UTF-8 ST/SCL and JSON files up to 256 KiB; comments/whitespace can be contextualized but cannot suppress an alert. ST token equivalence is not a compiler or safety assessment. JSON leaf digests reveal changed field paths, not plaintext values, but low-entropy values may still be guessable. No parser is supplied for vendor binary formats.
 
-```
-plc-fim-watchdog/
-├── fim_watchdog.py              # the FIM watchdog (baseline / verify / watch)
-├── demo_tamper.py               # attack simulation (tamper / restore)
-├── engineering_workstation/
-│   └── PLC_Projects/            # mock engineering directory
-│       ├── Line1_Conveyor/      # main_program.st, safety_interlocks.st, io_map.csv, Line1_Conveyor.L5X
-│       └── Boiler_Control/      # boiler_logic.st, hmi_tags.xml, controller_config.json
-├── baseline/                    # manifest.json is generated here (git-ignored)
-├── docs/sample_realtime_output.txt
-└── tests/test_fim.py            # unit + real-time tests
-```
+### Asset policy and baseline lifecycle
 
-## Quick start
+Optional asset-specific severity escalation: `baseline --policy config/severity_rules.example.json` at initial enrollment, or on an approved `rebaseline`. Default severity behavior is preserved. Overrides only increase severity; a CRITICAL deletion or logic mismatch cannot be downgraded by policy. Stop the watcher before rebaseline and review the actual changes with the appropriate authority.
 
-```bash
-pip install -r requirements.txt
-
-# 1. Create the secure baseline (also creates the HMAC key at ~/.plc_fim/hmac.key)
-python fim_watchdog.py baseline
-
-# 2. Confirm everything matches
-python fim_watchdog.py verify
+```powershell
+.\.venv\Scripts\python.exe fim_watchdog.py rebaseline --ticket CHG-001 --approver "Lab reviewer" --policy config/severity_rules.example.json
+Get-ChildItem .\baseline\history\*.json
+$old = (Get-ChildItem .\baseline\history\*.json | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+.\.venv\Scripts\python.exe fim_watchdog.py compare --previous $old
 ```
 
-## Lab: Verify critical alerts
+The ticket/approver fields are self-reported metadata; there is no identity provider, RBAC or approval server. Use a separate authorized approval process. Keep signed baseline copies and current baseline IDs off-host. Example: `verify --expected-baseline-id <trusted ID>`; do not read the ID from a potentially compromised local manifest. Legacy v1 manifests can be verified (root-name binding only); upgrade through approved rebaseline, never silently. If moving the repository, v2 manifests are bound to the original absolute root; create a separately approved baseline for the new root instead of editing the manifest. A stale `.lock` after a crash requires administrator review before removal.
 
-### A. Offline tampering (watchdog not running)
+### Log integrity
 
-```bash
-python demo_tamper.py tamper      # raise boiler trip point, bypass interlock, delete I/O map, inject rogue block
-python fim_watchdog.py verify     # -> CRITICAL alerts, exit code 2
-python demo_tamper.py restore
+Stop other writers before running `verify-log`:
+```powershell
+.\.venv\Scripts\python.exe fim_watchdog.py verify-log
+Get-Content .\logs\fim_alerts.jsonl | ForEach-Object { $_ | ConvertFrom-Json } | Format-Table timestamp_utc,severity,event,path
 ```
 
-Sample output:
+Default rotation is 10 MiB with five backups, oldest first verification. `--max-log-bytes 0` disables rotation if external management is used. CLI records are signed with a domain-separated HMAC key; direct library callers must explicitly supply `key` to `AlertSink`. Key-unavailable error records are necessarily unsigned. `verify-log` flags unsigned/modified records, chain gaps and missing prefixes (including ordinary retention rotation); it cannot detect deletion of a complete session or last records without an independent remote checkpoint. Old unsigned v1 logs should be retained separately. Use a single writer per rotating log; concurrent one-shot commands should use a separate `--log` path. Protect and forward logs to off-host storage promptly.
 
-```
-[CRITICAL] HASH_MISMATCH    Boiler_Control/boiler_logic.st - SHA-256 differs from secure baseline - unauthorized modification
-                              baseline: 3b18ebeadd6f083f1ac0c93a67b4af43bfac5fecb6f0e06d8a03da1008f803d0
-                              current : 872e8720949bc9e9e381f2cb6c6222656dc96ab990bf617a30deb7a1aeb174a6
-[HIGH]     HASH_MISMATCH    Boiler_Control/controller_config.json - SHA-256 differs from secure baseline ...
-[CRITICAL] FILE_DELETED     Line1_Conveyor/io_map.csv - Baselined PLC project file is missing
-[CRITICAL] FILE_ADDED       Line1_Conveyor/payload_backdoor.st - File not present in baseline (possible implant / unapproved logic)
-[CRITICAL] HASH_MISMATCH    Line1_Conveyor/safety_interlocks.st - SHA-256 differs from secure baseline ...
-[!] 5 integrity alert(s), 4 CRITICAL.
-```
+## SOC integration
 
-`watch` runs the same audit when it starts, so offline changes are reported as soon as the service comes back up.
+See [Splunk installation guide](integrations/splunk/README.md), [SPL searches](integrations/splunk/searches.md), [Windows deployment](integrations/windows/README.md) and [external evidence contract](docs/external-evidence.md). The supplied dashboard XML is parsed locally, but ingestion, SPL and alert scheduling need validation in your actual Splunk lab. Correlation requires separately collected Windows Security and vendor engineering telemetry.
 
-### B. Real-time detection
+## Tests and performance
 
-```bash
-# terminal 1
-python fim_watchdog.py watch
-# terminal 2
-python demo_tamper.py tamper
-python demo_tamper.py restore
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe benchmarks/benchmark_fim.py --output benchmarks/local-results
 ```
 
-The watcher raises CRITICAL/HIGH alerts within about 0.5 s, then INFO `RESTORED` events once each file matches its baseline hash again. See [docs/sample_realtime_output.txt](docs/sample_realtime_output.txt).
+See [test evidence](docs/test-results.txt), [validation matrix](docs/validation.md), and `benchmarks/results/summary.json` / `scale_runs.csv` for measured results. Native watchdog tests are explicitly skipped when the package cannot be imported; the benchmark then measures reconciliation only. These synthetic local tests are not a production performance guarantee. For Windows acceptance rerun with `watchdog` installed; any skipped native test is still an open acceptance item.
 
-### C. Baseline tampering
+## CLI
 
-If someone edits a hash in `baseline/manifest.json` to "approve" a malicious change, the HMAC check fails and the tool raises `CRITICAL BASELINE_TAMPERED`.
+`python fim_watchdog.py {baseline,rebaseline,verify,watch,compare,verify-log,check-evidence} --help`
 
-## CLI reference
+All original command names, default locations and `--root`, `--manifest`, `--key-file`, `--log`, `--no-color` options remain. Verify returns 0 clean, 1 non-critical alerts, 2 critical/failure. Watch returns 2 on trust/monitor failure, 0 on orderly stop (historical deviations are emitted as alerts, not a process failure). `check-evidence` returns 0 for matching supplied digest, 2 for mismatch/error. The code never sends PLC commands.
 
-```
-python fim_watchdog.py {baseline,verify,watch}
-    --root DIR        PLC project directory (default: engineering_workstation/PLC_Projects)
-    --manifest FILE   baseline manifest (default: baseline/manifest.json)
-    --key-file FILE   HMAC key (default: ~/.plc_fim/hmac.key, or $FIM_KEY_FILE)
-    --log FILE        JSON-lines alert log (default: logs/fim_alerts.jsonl)
-    --no-color
-```
+## Trust boundary and limitations
 
-Exit codes for `verify`: `0` = clean, `1` = non-critical alerts, `2` = critical alerts. Use them to block a PLC download in a change-management pipeline or a scheduled task.
+Designed for lab use on trusted monitoring software and protected credentials, not an administrator-level adversary. HMAC keys and approval controls require OS protection; the script does not set Windows ACLs. Signed old baselines can be replayed unless independently pinned; the initial baseline must be enrolled securely. No immutable log storage or authenticated vendor collector is provided. Reads are checked for common concurrent modifications and links/reparse points are rejected, but these checks are not a defense against hostile filesystem races. A scan error fails the audit rather than declaring clean. No exact file-level writer identity is inferred from filesystem notifications. Operational deployment requires vendor-specific validation, independent health monitoring, controlled ACLs, backup and recovery, and change management.
 
-## Tests
+## Deliverables (report and presentation)
 
-```bash
-python -m unittest discover -s tests -v
-```
-
-The tests cover: a clean baseline, offline modification, deletion and addition, config severity, manifest tampering, ignored temp files, and real-time detection followed by restore.
-
-## Hardening notes for real deployments
-
-- Run the watchdog as a dedicated service account. Make the key readable only by that account, or store it in a TPM, HSM or secrets vault.
-- Keep a copy of the signed manifest off-host (for example on a historian or SIEM server). That way, deleting the local copy is detectable too.
-- Re-baseline only after an approved Management of Change (MOC) and record who approved it.
-- Forward `fim_alerts.jsonl` to the SOC (Splunk, Elastic, Wazuh) and correlate alerts with PLC download events.
-- Use this alongside controller-side checks: PLC program checksums, key-switch position monitoring, and project versioning (for example Rockwell AssetCentre or Siemens Version Control Interface).
-
-## Disclaimer
-
-All PLC files in this repository are mock data created for education and lab use. They don't contain any real plant configuration.
+- `deliverables/PLC_FIM_Watchdog_Final_Report.pdf`: final project report
+- `deliverables/PLC_FIM_Watchdog_Presentation.pptx`: presentation with speaker notes
+- Edit `deliverables/project_info.json`, then run `deliverables/build/build_all.ps1` to regenerate both from the captured Windows run outputs (`docs/windows-run/`, `benchmarks/windows-results/`).

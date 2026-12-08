@@ -1,0 +1,103 @@
+﻿{'files': 100, 'baseline_s_median': 0.08315360000005967, 'baseline_cpu_s_median': 0.078125, 'verify_s_median': 0.08690060000003541, 'verify_cpu_s_median': 0.0625, 'verify_peak_python_alloc_mib': 0.29993438720703125}
+{'files': 1000, 'baseline_s_median': 0.7588723999999729, 'baseline_cpu_s_median': 0.75, 'verify_s_median': 0.7170714000000089, 'verify_cpu_s_median': 0.671875, 'verify_peak_python_alloc_mib': 1.3303728103637695}
+{'files': 10000, 'baseline_s_median': 7.920935899999904, 'baseline_cpu_s_median': 7.765625, 'verify_s_median': 6.806549800000084, 'verify_cpu_s_median': 6.625, 'verify_peak_python_alloc_mib': 12.338737487792969}
+[*] Startup integrity audit of C:\Users\hmwl2\AppData\Local\Temp\tmpxqrfch2x\PLC_Projects
+[*] Watching C:\Users\hmwl2\AppData\Local\Temp\tmpxqrfch2x\PLC_Projects (reconcile; Ctrl+C to stop)
+[*] Watchdog stopped.
+[*] Startup integrity audit of C:\Users\hmwl2\AppData\Local\Temp\tmpr8e9ug_v\PLC_Projects
+[*] Watching C:\Users\hmwl2\AppData\Local\Temp\tmpr8e9ug_v\PLC_Projects (native; Ctrl+C to stop)
+[*] Watchdog stopped.
+{
+  "environment": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.14.0",
+    "machine": "AMD64",
+    "watchdog_available": true
+  },
+  "method": "Synthetic 1024-byte files; warm local filesystem; CPU time / wall time; tracemalloc measures Python allocations, not total RSS; no real PLC or SIEM.",
+  "scalability": [
+    {
+      "files": 100,
+      "baseline_s_median": 0.08315360000005967,
+      "baseline_cpu_s_median": 0.078125,
+      "verify_s_median": 0.08690060000003541,
+      "verify_cpu_s_median": 0.0625,
+      "verify_peak_python_alloc_mib": 0.29993438720703125
+    },
+    {
+      "files": 1000,
+      "baseline_s_median": 0.7588723999999729,
+      "baseline_cpu_s_median": 0.75,
+      "verify_s_median": 0.7170714000000089,
+      "verify_cpu_s_median": 0.671875,
+      "verify_peak_python_alloc_mib": 1.3303728103637695
+    },
+    {
+      "files": 10000,
+      "baseline_s_median": 7.920935899999904,
+      "baseline_cpu_s_median": 7.765625,
+      "verify_s_median": 6.806549800000084,
+      "verify_cpu_s_median": 6.625,
+      "verify_peak_python_alloc_mib": 12.338737487792969
+    }
+  ],
+  "monitor": [
+    {
+      "backend": "reconcile",
+      "reconcile_interval_s": 0.2,
+      "debounce_s": 0.5,
+      "trials": 10,
+      "detected": 10,
+      "detection_rate": 1.0,
+      "latency_ms": [
+        166.48380000003726,
+        226.29360000007637,
+        195.6979000000274,
+        184.79000000002088,
+        129.88980000000083,
+        261.745000000019,
+        223.37210000000596,
+        192.2716000000264,
+        133.53459999996176,
+        124.48770000003151
+      ],
+      "latency_median_ms": 188.53080000002365,
+      "latency_max_ms": 261.745000000019,
+      "benign_operations": 5,
+      "benign_operations_with_alert": 0,
+      "observed_false_alert_rate": 0.0,
+      "idle_cpu_percent_one_core": 2.3433079349579744,
+      "idle_peak_python_alloc_mib": 0.19564056396484375,
+      "exit_code": 0
+    },
+    {
+      "backend": "native",
+      "reconcile_interval_s": 30,
+      "debounce_s": 0.5,
+      "trials": 10,
+      "detected": 10,
+      "detection_rate": 1.0,
+      "latency_ms": [
+        1521.785799999975,
+        1521.3353000000325,
+        1562.6579999999421,
+        1561.388099999931,
+        1530.7437000000164,
+        1525.919599999952,
+        1537.5854000000118,
+        1563.467400000036,
+        1536.97800000009,
+        123.6453999999867
+      ],
+      "latency_median_ms": 1533.8608500000532,
+      "latency_max_ms": 1563.467400000036,
+      "benign_operations": 5,
+      "benign_operations_with_alert": 0,
+      "observed_false_alert_rate": 0.0,
+      "idle_cpu_percent_one_core": 0.7810189355479288,
+      "idle_peak_python_alloc_mib": 0.12911319732666016,
+      "exit_code": 0
+    }
+  ],
+  "native_status": "executed"
+}

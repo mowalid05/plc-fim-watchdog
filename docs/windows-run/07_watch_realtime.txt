@@ -1,0 +1,33 @@
+PS> python fim_watchdog.py watch --heartbeat-interval 5
+[*] Startup integrity audit of C:\CY\physical\plc-fim-watchdog-v2\plc-fim-watchdog-v2\engineering_workstation\PLC_Projects
+[*] Watching C:\CY\physical\plc-fim-watchdog-v2\plc-fim-watchdog-v2\engineering_workstation\PLC_Projects (native; Ctrl+C to stop)
+2026-12-08T09:31:12.549+00:00 [INFO] HEARTBEAT        . - Monitor active
+2026-12-08T09:31:16.470+00:00 [CRITICAL] HASH_MISMATCH    Boiler_Control/boiler_logic.st - SHA-256 differs from secure baseline - unapproved or potentially unauthorized modification
+                              baseline: 3b18ebeadd6f083f1ac0c93a67b4af43bfac5fecb6f0e06d8a03da1008f803d0
+                              current : d9b799a84cac54a6d1ee82e4eb218136bdd185018ef3b7c7e4be6084f876ea95
+2026-12-08T09:31:16.472+00:00 [CRITICAL] HASH_MISMATCH    Line1_Conveyor/safety_interlocks.st - SHA-256 differs from secure baseline - unapproved or potentially unauthorized modification
+                              baseline: ffebd571a765ca47b301cf58bc6a7f1ff3d27ecc3974a0e7f8303d82c443f00c
+                              current : d04ccdb1e871b899ad3f9cd6416112658845587c38a9138a7499cd809fdd4c48
+2026-12-08T09:31:16.474+00:00 [HIGH] HASH_MISMATCH    Boiler_Control/controller_config.json - SHA-256 differs from secure baseline - unapproved or potentially unauthorized modification
+                              baseline: 0a0a1cd6e2233ac5bf32d9f08fa983a8a9ea87b2220c24b8479d894af39c8226
+                              current : 4ad21a0af7c75ebc7d059ba7a96c9d34ff980525fcff3b88f56689e6ce2ecd7c
+2026-12-08T09:31:16.474+00:00 [CRITICAL] FILE_DELETED     Line1_Conveyor/io_map.csv - Baselined PLC project file is missing
+                              baseline: 888af1da7f853d54a58d9836f070d1411a9b5a26139b0a9c3c6d0d2b5ff504b9
+                              current : -
+2026-12-08T09:31:16.476+00:00 [CRITICAL] FILE_ADDED       Line1_Conveyor/fim_demo.st - File not present in baseline (possible implant / unapproved logic)
+                              baseline: -
+                              current : 42da5d5620add17ad14e041cfef1cf75b39fbb7020a60a4669baad359c4c2ab5
+2026-12-08T09:31:17.581+00:00 [INFO] HEARTBEAT        . - Monitor active
+2026-12-08T09:31:19.231+00:00 [INFO] RESTORED         Boiler_Control/boiler_logic.st - File content restored to baseline hash
+                              baseline: 3b18ebeadd6f083f1ac0c93a67b4af43bfac5fecb6f0e06d8a03da1008f803d0
+                              current : 3b18ebeadd6f083f1ac0c93a67b4af43bfac5fecb6f0e06d8a03da1008f803d0
+2026-12-08T09:31:19.233+00:00 [INFO] RESTORED         Line1_Conveyor/safety_interlocks.st - File content restored to baseline hash
+                              baseline: ffebd571a765ca47b301cf58bc6a7f1ff3d27ecc3974a0e7f8303d82c443f00c
+                              current : ffebd571a765ca47b301cf58bc6a7f1ff3d27ecc3974a0e7f8303d82c443f00c
+2026-12-08T09:31:19.235+00:00 [INFO] RESTORED         Boiler_Control/controller_config.json - File content restored to baseline hash
+                              baseline: 0a0a1cd6e2233ac5bf32d9f08fa983a8a9ea87b2220c24b8479d894af39c8226
+                              current : 0a0a1cd6e2233ac5bf32d9f08fa983a8a9ea87b2220c24b8479d894af39c8226
+2026-12-08T09:31:19.239+00:00 [INFO] RESTORED         Line1_Conveyor/io_map.csv - File content restored to baseline hash
+                              baseline: 888af1da7f853d54a58d9836f070d1411a9b5a26139b0a9c3c6d0d2b5ff504b9
+                              current : 888af1da7f853d54a58d9836f070d1411a9b5a26139b0a9c3c6d0d2b5ff504b9
+2026-12-08T09:31:19.239+00:00 [INFO] RESTORED         Line1_Conveyor/fim_demo.st - Unregistered file removed; baseline absence restored

@@ -1,0 +1,3 @@
+PS> python fim_watchdog.py verify
+[+] Integrity OK - all files match the secure baseline.
+exit code = 0

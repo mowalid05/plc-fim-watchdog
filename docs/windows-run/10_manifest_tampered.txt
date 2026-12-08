@@ -1,0 +1,5 @@
+PS> # attacker edits a hash inside baseline/manifest.json
+PS> python fim_watchdog.py verify
+2026-12-08T09:31:32.531+00:00 [CRITICAL] BASELINE_TAMPERED manifest.json - Manifest HMAC invalid; comparisons refused
+[!] 1 integrity alert(s), 1 CRITICAL. Log: C:\CY\physical\plc-fim-watchdog-v2\plc-fim-watchdog-v2\logs\fim_alerts.jsonl
+exit code = 2

@@ -1,0 +1,12 @@
+PS> python fim_watchdog.py baseline
+[+] Baseline created: 8 files -> C:\CY\physical\plc-fim-watchdog-v2\plc-fim-watchdog-v2\baseline\manifest.json
+    3b18ebeadd6f083f1ac0c93a67b4af43bfac5fecb6f0e06d8a03da1008f803d0  Boiler_Control/boiler_logic.st
+    0a0a1cd6e2233ac5bf32d9f08fa983a8a9ea87b2220c24b8479d894af39c8226  Boiler_Control/controller_config.json
+    07aed4a9cab6c9cc6b35206b2cfd288f8d7877fbc0b8b896c6f5dc3732a45a0f  Boiler_Control/hmi_tags.xml
+    86ba119a60859ef17e5c20ee7f8f9ea134b820f0da9b4f6b33c4f735ef0f747a  Line1_Conveyor/Line1_Conveyor.L5X
+    888af1da7f853d54a58d9836f070d1411a9b5a26139b0a9c3c6d0d2b5ff504b9  Line1_Conveyor/io_map.csv
+    4b586a9153c20053d98ca6c646787715c967ea82e2a96cdaab5b8202a19ae9c4  Line1_Conveyor/main_program.st
+    ffebd571a765ca47b301cf58bc6a7f1ff3d27ecc3974a0e7f8303d82c443f00c  Line1_Conveyor/safety_interlocks.st
+    2138403c9e7fb59ebda03ac1850c6b5bc7d3be91258f9406c914ebd01c9688f9  README.txt
+2026-12-08T09:31:02.946+00:00 [INFO] BASELINE_CREATED manifest.json - Authenticated baseline committed
+exit code = 0

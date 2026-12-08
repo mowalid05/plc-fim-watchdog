@@ -1,88 +1,60 @@
 #!/usr/bin/env python3
-"""
-Attack simulation for the PLC FIM watchdog lab.
-
-Simulates an adversary (or an unapproved engineer) changing PLC project files
-on the engineering workstation, Stuxnet/Triton style - e.g. raising a boiler
-trip set-point and bypassing a safety interlock.
-
-    python demo_tamper.py tamper    # apply malicious modifications
-    python demo_tamper.py restore   # put the original files back
-
-Run `tamper` while the watchdog is stopped to test OFFLINE detection, or while
-`fim_watchdog.py watch` is running to test REAL-TIME detection.
-"""
-
+"""Benign, reversible integrity demonstration on the bundled mock project only."""
+import json
 import shutil
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE / "engineering_workstation" / "PLC_Projects"
-BACKUP = HERE / ".demo_backup"
-
-EDITS = [
-    # (file, original text, malicious text, description)
-    ("Boiler_Control/boiler_logic.st",
-     "MAX_PRESSURE : REAL := 12.5;",
-     "MAX_PRESSURE : REAL := 25.0;",
-     "Boiler trip pressure raised 12.5 -> 25.0 bar"),
-    ("Line1_Conveyor/safety_interlocks.st",
-     "SafeToRun := GuardDoorClosed AND LightCurtainOK AND EStopHealthy;",
-     "SafeToRun := TRUE; (* maint bypass *)",
-     "Safety interlock permanently bypassed"),
-    ("Boiler_Control/controller_config.json",
-     '"remote_write_access": false',
-     '"remote_write_access": true',
-     "Remote write access enabled on controller"),
-]
-DELETED = ["Line1_Conveyor/io_map.csv"]
-ROGUE = ("Line1_Conveyor/payload_backdoor.st",
-         "(* injected *)\nPROGRAM BACKDOOR\nIF %IX7.7 THEN %QX0.0 := TRUE; END_IF;\nEND_PROGRAM\n",
-         "Rogue logic block injected")
+ROOT = HERE / 'engineering_workstation' / 'PLC_Projects'
+BACKUP = HERE / '.demo_backup'
+TARGETS = ['Boiler_Control/boiler_logic.st', 'Line1_Conveyor/safety_interlocks.st',
+           'Boiler_Control/controller_config.json', 'Line1_Conveyor/io_map.csv']
+ADDED = ROOT / 'Line1_Conveyor/fim_demo.st'
 
 
-def tamper() -> None:
-    BACKUP.mkdir(exist_ok=True)
-    for rel_path, old, new, desc in EDITS:
-        p = ROOT / rel_path
-        text = p.read_text(encoding="utf-8")
-        if old not in text:
-            print(f"[-] {rel_path}: already tampered or unexpected content, skipping")
-            continue
-        shutil.copy2(p, BACKUP / p.name)
-        p.write_text(text.replace(old, new), encoding="utf-8")
-        print(f"[ATTACK] {desc:<45} ({rel_path})")
-    for rel_path in DELETED:
-        p = ROOT / rel_path
-        if p.exists():
-            shutil.copy2(p, BACKUP / p.name)
-            p.unlink()
-            print(f"[ATTACK] {'Deleted I/O map':<45} ({rel_path})")
-    rel_path, content, desc = ROGUE
-    (ROOT / rel_path).write_text(content, encoding="utf-8")
-    print(f"[ATTACK] {desc:<45} ({rel_path})")
+def tamper():
+    if BACKUP.exists() or ADDED.exists():
+        raise RuntimeError('Existing demo backup or demo file; restore/review before repeating')
+    if not all((ROOT / name).is_file() for name in TARGETS):
+        raise RuntimeError('Mock directory incomplete')
+    BACKUP.mkdir()
+    for name in TARGETS:
+        dest = BACKUP / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, dest)
+    (BACKUP / 'ready.json').write_text(json.dumps({'files': TARGETS}), encoding='utf-8')
+    for name in TARGETS[:2]:
+        with (ROOT / name).open('ab') as out:
+            out.write(b'\n(* FIM DEMO: benign comment *)\n')
+        print('[DEMO] comment added:', name)
+    with (ROOT / TARGETS[2]).open('ab') as out:
+        out.write(b'\n')
+    print('[DEMO] whitespace added:', TARGETS[2])
+    (ROOT / TARGETS[3]).unlink()
+    print('[DEMO] mock mapping file removed:', TARGETS[3])
+    with ADDED.open('xb') as out:
+        out.write(b'(* FIM DEMO: comment-only mock artifact *)\n')
+    print('[DEMO] mock file added:', ADDED.name)
 
 
-def restore() -> None:
-    for rel_path in [e[0] for e in EDITS] + DELETED:
-        b = BACKUP / Path(rel_path).name
-        if b.exists():
-            shutil.copy2(b, ROOT / rel_path)
-            print(f"[RESTORE] {rel_path}")
-    rogue = ROOT / ROGUE[0]
-    if rogue.exists():
-        rogue.unlink()
-        print(f"[RESTORE] removed {ROGUE[0]}")
-    shutil.rmtree(BACKUP, ignore_errors=True)
+def restore():
+    if not (BACKUP / 'ready.json').is_file() or not all((BACKUP / name).is_file() for name in TARGETS):
+        raise RuntimeError('Complete demo backup not found; restore manually from original archive')
+    for name in TARGETS:
+        (ROOT / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(BACKUP / name, ROOT / name)
+        print('[RESTORE]', name)
+    ADDED.unlink(missing_ok=True)
+    shutil.rmtree(BACKUP)
 
 
-if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd == "tamper":
-        tamper()
-    elif cmd == "restore":
-        restore()
-    else:
-        print(__doc__)
+if __name__ == '__main__':
+    try:
+        {'tamper': tamper, 'restore': restore}[sys.argv[1]]()
+    except (IndexError, KeyError):
+        print('Usage: python demo_tamper.py {tamper,restore}')
+        sys.exit(1)
+    except (OSError, RuntimeError) as exc:
+        print(f'Demo error: {exc}', file=sys.stderr)
         sys.exit(1)

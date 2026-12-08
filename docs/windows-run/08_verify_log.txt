@@ -1,0 +1,6 @@
+PS> python fim_watchdog.py verify-log
+{
+  "records": 18,
+  "issues": []
+}
+exit code = 0

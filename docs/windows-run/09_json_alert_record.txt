@@ -1,0 +1,25 @@
+{
+    "timestamp_utc": "2026-12-08T09:31:16.474+00:00",
+    "host": "DESKTOP-7OCB573",
+    "source": "plc-fim-watchdog",
+    "severity": "HIGH",
+    "event": "HASH_MISMATCH",
+    "path": "Boiler_Control/controller_config.json",
+    "message": "SHA-256 differs from secure baseline - unapproved or potentially unauthorized modification",
+    "expected_sha256": "0a0a1cd6e2233ac5bf32d9f08fa983a8a9ea87b2220c24b8479d894af39c8226",
+    "actual_sha256": "4ad21a0af7c75ebc7d059ba7a96c9d34ff980525fcff3b88f56689e6ce2ecd7c",
+    "details": {
+        "asset": "Boiler_Control",
+        "authorization": "unknown",
+        "change_kind": "json_structure_unchanged",
+        "changed_fields": [],
+        "changed_field_count": 0
+    },
+    "session_id": "4744ce46ec5f4d548412f5cf9508473a",
+    "sequence": 4,
+    "baseline_id": "681ea86a94d54296a4b943f9ac59113c",
+    "monitored_root": "C:\\CY\\physical\\plc-fim-watchdog-v2\\plc-fim-watchdog-v2\\engineering_workstation\\PLC_Projects",
+    "mode": "watch",
+    "previous_hmac": "216a43a12c4b1179d2b90621015393d4a98a42f23057717c227acdbddb2ef263",
+    "record_hmac": "735e09e938ba2daaf326017f22288a9cb4a36a5be53950b4d55739cfe8555f45"
+}
