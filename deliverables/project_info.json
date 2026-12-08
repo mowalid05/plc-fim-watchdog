@@ -2,15 +2,24 @@
   "_comment": "Edit these values, then run deliverables/build/build_all.ps1 to regenerate BOTH the report PDF and the PPTX.",
   "title": "PLC Project File Integrity Monitoring (FIM) Watchdog",
   "subtitle": "Detecting Unauthorized Modifications to PLC Source Files on OT Engineering Workstations",
-  "university": "[University Name]",
-  "faculty": "[Faculty / Department Name]",
-  "course": "[Course Code] — [Course Name]",
+  "university": "Arab Academy for Science, Technology and Maritime Transport",
+  "faculty": "Faculty of Cybersecurity",
+  "course": "",
   "project_number": "Project 19",
-  "supervisor": "[Dr. Supervisor Name]",
+  "supervisor": "Dr. Ammar Ibrahim",
   "team": [
-    {"name": "[Student Name 1]", "id": "[Student ID]"},
-    {"name": "[Student Name 2]", "id": "[Student ID]"},
-    {"name": "[Student Name 3]", "id": "[Student ID]"}
+    {
+      "name": "Abdallah Mostafa Hegazi",
+      "id": "231027031"
+    },
+    {
+      "name": "Mohammed Walid Abdelfatah",
+      "id": "231006119"
+    },
+    {
+      "name": "Yousif Ahmed El Sayed El Gazzar",
+      "id": "231014715"
+    }
   ],
   "date": "December 2026",
   "repository": "https://github.com/mowalid05/plc-fim-watchdog"

@@ -102,7 +102,7 @@ figcaption b { color: #0E1B2A; }
 .cover { page: cover; height: 297mm; position: relative; background: #0E1B2A; color: #fff; overflow: hidden; }
 .cover .band { position: absolute; left: 0; right: 0; top: 0; height: 92mm; background: #1E3448; }
 .cover .inner { position: absolute; left: 24mm; right: 24mm; top: 26mm; bottom: 20mm; font-family: 'Segoe UI', sans-serif; }
-.cover .uni { font-size: 15pt; font-weight: 700; letter-spacing: .5px; }
+.cover .uni { font-size: 15pt; font-weight: 700; letter-spacing: .5px; max-width: 108mm; }
 .cover .fac { font-size: 11.5pt; color: #B9C6D2; margin-top: 3pt; }
 .cover .tag { display: inline-block; margin-top: 46mm; background: #F2A900; color: #0E1B2A; font-weight: 800; font-size: 10pt; padding: 4pt 10pt; border-radius: 3px; letter-spacing: 1.5px; }
 .cover h1 { font-size: 30pt; line-height: 1.15; margin: 10pt 0 8pt; color: #fff; }
@@ -199,7 +199,7 @@ def cover() -> str:
  <svg class="hexrow" width="170" height="210" viewBox="0 0 170 210">{hexes}</svg>
  <div class="inner">
   <div class="uni">{esc(INFO['university'])}</div>
-  <div class="fac">{esc(INFO['faculty'])} · {esc(INFO['course'])}</div>
+  <div class="fac">{esc(INFO['faculty'])}{(' · ' + esc(INFO['course'])) if INFO.get('course') else ''}</div>
   <div class="tag">FINAL PROJECT REPORT · {esc(INFO['project_number']).upper()}</div>
   <h1>{esc(INFO['title'])}</h1>
   <div class="sub">{esc(INFO['subtitle'])}</div>
@@ -229,7 +229,7 @@ def front_matter(toc, figs, tabs, pages) -> str:
 <p style="margin-top:18pt">Date: {esc(INFO['date'])}</p>
 
 <div class="fm-title" style="margin-top:22mm">Acknowledgment<span class="mk">QZACKQZ</span></div>
-<p>We would like to express our sincere gratitude to our supervisor, {esc(INFO['supervisor'])}, for guidance and constructive feedback throughout this project. We also thank {esc(INFO['faculty'])} at {esc(INFO['university'])} for providing the learning environment and resources, and our colleagues who reviewed and hardened the second version of the software. Finally, we thank the open-source community behind Python and the <code>watchdog</code> library.</p>
+<p>We would like to express our sincere gratitude to our supervisor, {esc(INFO['supervisor'])}, for guidance and constructive feedback throughout this project. We also thank the {esc(INFO['faculty'])} at the {esc(INFO['university'])} for providing the learning environment and resources, and our colleagues who reviewed and hardened the second version of the software. Finally, we thank the open-source community behind Python and the <code>watchdog</code> library.</p>
 </div>
 
 <div class="fm"><div class="fm-title">Abstract<span class="mk">QZABSQZ</span></div>

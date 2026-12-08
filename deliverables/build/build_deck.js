@@ -177,7 +177,7 @@ async function build() {
   section("Title");
   {
     const s = pres.addSlide({ masterName: "HEX_TITLE", sectionTitle: currentSection });
-    txt(s, (INFO.project_number + "  ·  " + INFO.course).toUpperCase(), { x: 0.7, y: 1.45, w: 7.6, h: 0.35, fontSize: 12, bold: true, charSpacing: 3, color: C.accent1 });
+    txt(s, (INFO.project_number + (INFO.course ? "  ·  " + INFO.course : "")).toUpperCase(), { x: 0.7, y: 1.45, w: 7.6, h: 0.35, fontSize: 12, bold: true, charSpacing: 3, color: C.accent1 });
     s.addText("PLC Project File Integrity Monitoring (FIM) Watchdog", { placeholder: "title" });
     s.addText(INFO.subtitle, { placeholder: "body" });
     // honeycomb
@@ -193,7 +193,7 @@ async function build() {
     txt(s, "TEAM", { x: 0.7, y: 5.25, w: 2, h: 0.3, fontSize: 10, bold: true, charSpacing: 3, color: C.accent1 });
     INFO.team.forEach((m, i) => {
       txt(s, [{ text: m.name, options: { bold: true, color: C.background1, breakLine: true } }, { text: m.id, options: { color: "8FA1B3", fontSize: 11 } }],
-        { x: 0.7 + i * 2.55, y: 5.6, w: 2.45, h: 0.65, fontSize: 13 });
+        { x: 0.7 + i * 3.45, y: 5.6, w: 3.35, h: 0.65, fontSize: 12.5 });
     });
     txt(s, `Supervisor: ${INFO.supervisor}   ·   ${INFO.faculty}, ${INFO.university}   ·   ${INFO.date}`, { x: 0.7, y: 6.6, w: 12, h: 0.35, fontSize: 11, color: "8FA1B3" });
     s.addNotes(`Opening (about 1 minute).
@@ -1004,7 +1004,7 @@ Lower native latency: pass a smaller emitter timeout to the watchdog observer an
     s.addText("Live demo available: baseline → tamper → verify → watch → restore → verify-log", { placeholder: "body" });
     await hexBadge(s, 9.3, 2.0, 2.9, C.accent1, { icon: "FaShieldHalved", iconColor: H.NAVY, iconScale: 0.45, line: H.NAVY, lineW: 4, name: "closing hex" });
     txt(s, [{ text: "Repository  ", options: { bold: true, color: C.accent1 } }, { text: INFO.repository, options: { color: C.background1 } }], { x: 0.7, y: 5.45, w: 8, h: 0.4, fontSize: 13 });
-    txt(s, INFO.team.map((m) => m.name).join("   ·   "), { x: 0.7, y: 5.95, w: 8, h: 0.4, fontSize: 13, color: "C9D4DE" });
+    txt(s, INFO.team.map((m) => m.name).join("   ·   "), { x: 0.7, y: 5.95, w: 11.9, h: 0.4, fontSize: 12.5, color: "C9D4DE" });
     s.addNotes(`Closing. Thank the supervisor and invite questions.
 If time allows, offer the live demo; it takes about 3 minutes: activate the venv, run baseline (or verify if it exists), demo_tamper.py tamper, verify (show exit code 2), then watch in one terminal while running tamper and restore in another, and finally verify-log.
 Likely questions and short answers:
